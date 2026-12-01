@@ -37,6 +37,7 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {
   cleanup();
   server.resetHandlers();
+  window.history.replaceState(null, '', '/'); // filters live in the address; one test's must not leak into the next
 });
 afterAll(() => server.close());
 
