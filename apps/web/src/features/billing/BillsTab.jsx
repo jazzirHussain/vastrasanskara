@@ -14,7 +14,7 @@ import { billBadge } from './billStatus.js';
 
 const FILTERS = [
   { value: 'all', label: 'All', query: {} },
-  { value: 'draft', label: 'Drafts', query: { status: 'draft' } },
+  { value: 'draft', label: 'Quotations', query: { status: 'draft' } },
   { value: 'unpaid', label: 'Unpaid', query: { status: 'issued', payStatus: 'unpaid' } },
   { value: 'part_paid', label: 'Part paid', query: { status: 'issued', payStatus: 'part_paid' } },
   { value: 'paid', label: 'Paid', query: { status: 'issued', payStatus: 'paid' } },
@@ -76,7 +76,7 @@ export function BillsTab() {
       {bills.data && rows.length === 0 && (
         <EmptyState
           title={q || filter !== 'all' ? 'No bills match' : 'No bills yet'}
-          body={q || filter !== 'all' ? 'Try another filter or bill number.' : 'Open an order and tap "Create bill" to make the first one.'}
+          body={q || filter !== 'all' ? 'Try another filter or bill number.' : 'Open an order and tap "Create quotation" to make the first one.'}
         />
       )}
       {rows.length > 0 && (

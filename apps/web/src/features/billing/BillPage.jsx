@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { IconDots } from '@tabler/icons-react';
-import { Alert, Anchor, Button, Group, Loader, Menu, Modal, Stack, Text, Textarea } from '@mantine/core';
+import { Alert, Anchor, Button, Group, Loader, Menu, Modal, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { toMilli } from '@vs/shared/gst.js';
 import { formatINR, mulDivRound } from '@vs/shared/money.js';
@@ -21,7 +21,7 @@ import { CancelBillDialog } from './CancelBillDialog.jsx';
 import { CreditNoteDialog } from './CreditNoteDialog.jsx';
 import { checkForm, formFrom, previewTotals, toBody } from './draftForm.js';
 import { IssueDialog } from './IssueDialog.jsx';
-import { PdfButtons } from './PdfButtons.jsx';
+import { PdfButtons, QuotationDownload } from './PdfButtons.jsx';
 import { TakePaymentDialog } from './TakePaymentDialog.jsx';
 
 const usePhone = () => useMediaQuery(PHONE_QUERY, false, { getInitialValueInEffect: false });
@@ -41,6 +41,8 @@ function Who({ invoice }) {
   );
 }
 
+const quotationTitle = (invoice) => (invoice.quotation ? `Quotation ${invoice.quotation.number}` : 'Quotation');
+
 function DeleteDraft({ invoice }) {
   const navigate = useNavigate();
   // Leave the page first, then forget the bill: the page never flashes "not found".
@@ -49,22 +51,22 @@ function DeleteDraft({ invoice }) {
   return (
     <>
       <Button variant="subtle" color="kumkum" onClick={() => setOpen(true)}>
-        Delete draft
+        Delete quotation
       </Button>
-      <Modal opened={open} onClose={() => setOpen(false)} title="Delete this draft bill?" centered>
+      <Modal opened={open} onClose={() => setOpen(false)} title="Delete this quotation?" centered>
         <Stack>
           <Text size="sm">Nothing has been billed yet. The garments stay on the order and can be billed later.</Text>
           {remove.error && <Alert color="red">{billErrorMessage(remove.error)}</Alert>}
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setOpen(false)}>
-              Keep draft
+              Keep quotation
             </Button>
             <Button
               color="kumkum"
               loading={remove.isPending}
               onClick={() => remove.mutate()}
             >
-              Delete draft
+              Delete quotation
             </Button>
           </Group>
         </Stack>
@@ -88,12 +90,12 @@ function DraftBill(props) {
 function ReadOnlyDraft({ invoice }) {
   return (
     <Stack gap={0} maw={880}>
-      <PageHeader title="Draft bill">
+      <PageHeader title={quotationTitle(invoice)}>
         <Who invoice={invoice} />
       </PageHeader>
       <Stack gap="lg">
         <Text size="sm" c="var(--vs-muted)">
-          Only staff who make bills can change this draft.
+          Only staff who make bills can change this quotation.
         </Text>
         <IssuedLines lines={invoice.lines} />
         <BillTotals
@@ -173,7 +175,17 @@ function DraftForm({ invoice, allItems, onIssue, onReload }) {
 
   return (
     <Stack gap={0} maw={880}>
-      <PageHeader title="Draft bill">
+      <PageHeader title={quotationTitle(invoice)}>
+        <Group gap="md" wrap="wrap" align="flex-end">
+          {invoice.quotation && <Text span>Date {shortDate(invoice.quotation.date)} · </Text>}
+          <TextInput
+            type="date"
+            label="Valid until"
+            min={invoice.quotation?.date}
+            value={form.validUntil}
+            onChange={(e) => update({ validUntil: e.currentTarget.value }, true)}
+          />
+        </Group>
         <Who invoice={invoice} />
       </PageHeader>
 
@@ -225,6 +237,8 @@ function DraftForm({ invoice, allItems, onIssue, onReload }) {
             </Button>
           ))}
 
+        <QuotationDownload invoiceId={invoice.id} />
+
         <Textarea
           label="Note on the bill (optional)"
           autosize
@@ -246,17 +260,17 @@ function DraftForm({ invoice, allItems, onIssue, onReload }) {
         {can('billing.issue') ? (
           <Stack gap={6}>
             <Button size="lg" fullWidth={phone} onClick={startIssue} disabled={!ready} loading={save.isPending} style={phone ? undefined : { alignSelf: 'flex-start' }}>
-              Issue bill
+              Finalize & bill
             </Button>
             {!ready && !save.isPending && (
               <Text size="sm" c="var(--vs-muted)">
-                Fix the notes in yellow and red above to issue this bill.
+                Fix the notes in yellow and red above to finalize this quotation.
               </Text>
             )}
           </Stack>
         ) : (
           <Text size="sm" c="var(--vs-muted)">
-            Ask the owner or the front desk to issue this bill.
+            Ask the owner or the front desk to finalize this quotation.
           </Text>
         )}
         {can('billing.draft') && (
@@ -347,6 +361,7 @@ function IssuedBill({ invoice }) {
             {shortDate(invoice.date)}
           </Text>
           <Who invoice={invoice} />
+          {invoice.quotation && <Text span c="var(--vs-muted)">From quotation {invoice.quotation.number}</Text>}
         </Group>
       </PageHeader>
 

@@ -115,7 +115,7 @@ test('bills tab filters drafts and unpaid', async () => {
   );
   renderApp('/bills?tab=bills');
   expect(await screen.findByText('INV/2627/0001')).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('radio', { name: 'Drafts' }));
+  await userEvent.click(screen.getByRole('radio', { name: 'Quotations' }));
   await expect.poll(() => queries.at(-1)).toMatchObject({ status: 'draft' });
   expect(await screen.findByText('Not issued yet')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('radio', { name: 'Unpaid' }));

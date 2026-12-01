@@ -55,10 +55,10 @@ test('an order goes from the counter through production to a paid bill', async (
   // The counter bills it and takes the full amount.
   await page.goto(orderUrl);
   const money = page.getByRole('region', { name: 'Money' });
-  await money.getByRole('button', { name: 'Create bill' }).click();
-  await expect(page.getByRole('heading', { name: 'Draft bill', level: 1 })).toBeVisible();
-  await page.getByRole('button', { name: 'Issue bill' }).click();
-  await page.getByRole('dialog', { name: 'Issue bill' }).getByRole('button', { name: 'Issue bill' }).click();
+  await money.getByRole('button', { name: 'Create quotation' }).click();
+  await expect(page.getByRole('heading', { name: 'Quotation V/QO/2627/0001', level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Finalize & bill' }).click();
+  await page.getByRole('dialog', { name: 'Finalize & bill' }).getByRole('button', { name: 'Finalize & bill' }).click();
   const issued = page.getByRole('dialog', { name: 'Bill issued' });
   await expect(issued.getByText(/^INV\/\d{4}\/\d+$/)).toBeVisible();
   await issued.getByRole('button', { name: 'Done' }).click();

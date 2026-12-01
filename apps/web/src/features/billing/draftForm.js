@@ -68,6 +68,7 @@ export function formFrom(invoice) {
     lines: invoice.lines.map(lineForm),
     billDiscount: discountFrom(invoice.invoiceDiscount?.amount ?? 0, invoice.invoiceDiscount?.reason ?? ''),
     notes: invoice.notes ?? '',
+    validUntil: invoice.quotation?.validUntil ?? '',
   };
 }
 
@@ -144,6 +145,7 @@ export function toBody(form, checked = checkForm(form)) {
     }),
     invoiceDiscount: checked.billDiscount > 0 ? { amount: checked.billDiscount, reason: form.billDiscount.reason.trim() } : null,
     notes: form.notes.trim(),
+    ...(form.validUntil && { validUntil: form.validUntil }),
   };
 }
 

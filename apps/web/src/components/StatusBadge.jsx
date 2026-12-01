@@ -14,7 +14,7 @@ const STATUSES = {
   batch: ['Batch', 'indigo'],
   with_vendor: ['With vendor', 'haldi'],
   alteration: ['Alteration open', 'haldi'],
-  draft: ['Draft', 'muted'],
+  draft: ['Quotation', 'muted'],
   unpaid: ['Unpaid', 'haldi'],
   part_paid: ['Part paid', 'haldi'],
   paid: ['Paid', 'neem'],

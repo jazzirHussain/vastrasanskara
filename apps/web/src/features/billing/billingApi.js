@@ -80,6 +80,9 @@ export function useIssueInvoice(id) {
 }
 
 /** { status, url, filename } of a billing document's PDF, asked for now (the signed url lasts 5 minutes). */
+/** Where the quotation PDF of a draft is streamed from. */
+export const quotationPdfUrl = (id) => `/v1/billing/invoices/${id}/quotation.pdf`;
+
 export const fetchPdfLink = (docId) => apiFetch(`/v1/billing/documents/${docId}/pdf`);
 
 /** { status, url, filename } of a billing document's PDF; with `poll`, re-asked every 5 s while it is being made. */

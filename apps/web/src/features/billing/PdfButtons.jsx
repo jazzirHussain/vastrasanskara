@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Group, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconFileDownload, IconPrinter, IconShare } from '@tabler/icons-react';
+import { downloadFile } from '../../lib/download.js';
+import { billErrorMessage } from '../../lib/errorMessages.js';
 import { sharePdf } from '../../lib/share.js';
 import { openInNewTab } from '../../lib/upload.js';
-import { fetchPdfLink, usePdfLink } from './billingApi.js';
+import { fetchPdfLink, quotationPdfUrl, usePdfLink } from './billingApi.js';
 
 /** How long to keep checking for a PDF before saying it is taking longer than usual. */
 export const PDF_PATIENCE_MS = 2 * 60_000;
@@ -51,6 +53,26 @@ export function PdfLinkButton({ docId, name }) {
       aria-label={`PDF of ${name}`}
     >
       PDF
+    </Button>
+  );
+}
+
+/** "Download quotation" for a draft: the PDF is made on request and saved straight away. */
+export function QuotationDownload({ invoiceId }) {
+  const [busy, setBusy] = useState(false);
+  async function download() {
+    setBusy(true);
+    try {
+      await downloadFile(quotationPdfUrl(invoiceId), { fallbackName: 'quotation.pdf' });
+    } catch (error) {
+      notifications.show({ color: 'red', message: billErrorMessage(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Button size="md" variant="default" leftSection={<IconFileDownload size={18} />} loading={busy} onClick={download} style={{ alignSelf: 'flex-start' }}>
+      Download quotation
     </Button>
   );
 }

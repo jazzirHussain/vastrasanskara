@@ -1,10 +1,11 @@
 import { test, expect, vi, afterEach } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { computeInvoice, formatINR } from '@vs/shared';
 import { server, asDesigner, asOperations } from '../../test/server.js';
 import { renderApp } from '../../test/setup.js';
+import { saver } from '../../lib/download.js';
 import { orderDetailFixture } from '../../test/orders.js';
 import {
   asFrontDesk,
@@ -77,8 +78,8 @@ test('create bill from an order opens the draft with garments and charges', asyn
   expect(within(panel).getByText('GST will be added on the bill')).toBeInTheDocument();
   expect(within(panel).getByText('₹2,000.00')).toBeInTheDocument(); // advance due
 
-  await userEvent.click(within(panel).getByRole('button', { name: 'Create bill' }));
-  expect(await screen.findByRole('heading', { name: 'Draft bill', level: 1 })).toBeInTheDocument();
+  await userEvent.click(within(panel).getByRole('button', { name: 'Create quotation' }));
+  expect(await screen.findByRole('heading', { name: 'Quotation V/QO/2627/0001', level: 1 })).toBeInTheDocument();
   expect(posted).toEqual({ orderId: 'o1' });
   expect(within(lineCard(1)).getByDisplayValue('Blouse — Blouse 1 (VS/ORD/2627/0007-01)')).toBeInTheDocument();
   expect(within(lineCard(1)).getByRole('textbox', { name: 'Billed as' })).toHaveValue('Blouse stitching');
@@ -90,7 +91,7 @@ test('create bill from an order opens the draft with garments and charges', asyn
   expect(within(totals()).getByText('GST 5%')).toBeInTheDocument();
   expect(within(totals()).getByText('₹225.00')).toBeInTheDocument();
   expect(within(totals()).getByText('₹4,725.00')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Issue bill' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Finalize & bill' })).toBeEnabled();
 });
 
 test('an order with a draft offers to open it', async () => {
@@ -99,8 +100,8 @@ test('an order with a draft offers to open it', async () => {
   server.use(http.get('/v1/orders/o1', () => HttpResponse.json(orderDetailFixture())));
   renderApp('/orders/o1');
   const panel = await screen.findByRole('region', { name: 'Money' });
-  expect(await within(panel).findByRole('link', { name: 'Open draft bill' })).toHaveAttribute('href', '/bills/inv1');
-  expect(within(panel).queryByRole('button', { name: 'Create bill' })).toBeNull();
+  expect(await within(panel).findByRole('link', { name: 'Open quotation' })).toHaveAttribute('href', '/bills/inv1');
+  expect(within(panel).queryByRole('button', { name: 'Create quotation' })).toBeNull();
   const bill = within(panel).getByRole('link', { name: /INV\/2627\/0001/ });
   expect(bill).toHaveAttribute('href', '/bills/inv0');
   expect(within(bill).getByText('Paid')).toBeInTheDocument();
@@ -112,7 +113,7 @@ test('totals follow the lines and match the shared calculation', async () => {
   orderMoney({ advanceHeld: 100000 });
   const { puts } = draftServer(draftFixture());
   renderApp('/bills/inv1');
-  await screen.findByRole('heading', { name: 'Draft bill', level: 1 });
+  await screen.findByRole('heading', { name: 'Quotation V/QO/2627/0001', level: 1 });
   expect(within(totals()).getByText('GST 5%')).toBeInTheDocument();
   expect(within(totals()).getByText('₹2,100.00')).toBeInTheDocument();
   expect(within(totals()).getByText('GST will be added')).toBeInTheDocument();
@@ -136,7 +137,7 @@ test('totals follow the lines and match the shared calculation', async () => {
 
   await userEvent.tab(); // leaving the field saves the draft
   await expect.poll(() => puts.length).toBe(1);
-  expect(puts[0]).toEqual({ version: 0, lines: [lineInput({ rate: 300000 })], invoiceDiscount: null, notes: '' });
+  expect(puts[0]).toEqual({ version: 0, lines: [lineInput({ rate: 300000 })], invoiceDiscount: null, notes: '', validUntil: '2026-11-27' });
 });
 
 test('a discount asks why', async () => {
@@ -144,12 +145,12 @@ test('a discount asks why', async () => {
   catalog();
   const { puts } = draftServer(draftFixture());
   renderApp('/bills/inv1');
-  await screen.findByRole('heading', { name: 'Draft bill', level: 1 });
+  await screen.findByRole('heading', { name: 'Quotation V/QO/2627/0001', level: 1 });
   const card = lineCard(1);
   await userEvent.type(within(card).getByLabelText('Discount'), '200');
   await userEvent.tab();
   expect(await within(card).findByText('Say why there is a discount')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Issue bill' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Finalize & bill' })).toBeDisabled();
   expect(puts).toHaveLength(0);
 
   await userEvent.type(within(card).getByLabelText('Why?'), 'Regular customer');
@@ -172,10 +173,10 @@ test('a line without an item asks what to bill it as', async () => {
   catalog();
   const { puts } = draftServer(draftFixture({ lines: [lineInput({ itemId: null })] }));
   renderApp('/bills/inv1');
-  await screen.findByRole('heading', { name: 'Draft bill', level: 1 });
+  await screen.findByRole('heading', { name: 'Quotation V/QO/2627/0001', level: 1 });
   expect(within(lineCard(1)).getByText('Choose what to bill this as')).toBeInTheDocument();
   expect(within(totals()).getByText('Choose what each line is billed as to see the total.')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Issue bill' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Finalize & bill' })).toBeDisabled();
 
   await userEvent.click(within(lineCard(1)).getByRole('textbox', { name: 'Billed as' }));
   await userEvent.click(await screen.findByRole('option', { name: 'Blouse stitching' }));
@@ -183,7 +184,7 @@ test('a line without an item asks what to bill it as', async () => {
   expect(puts[0].lines[0].itemId).toBe('i1');
   await expect.poll(() => within(lineCard(1)).queryByText('Choose what to bill this as')).toBeNull();
   expect(within(totals()).getByText('₹2,100.00')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Issue bill' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Finalize & bill' })).toBeEnabled();
 });
 
 test('issue asks to confirm and shows the bill number', async () => {
@@ -204,12 +205,12 @@ test('issue asks to confirm and shows the bill number', async () => {
     }),
   );
   renderApp('/bills/inv1');
-  await userEvent.click(await screen.findByRole('button', { name: 'Issue bill' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Finalize & bill' }));
   const dialog = await screen.findByRole('dialog');
-  expect(within(dialog).getByText('Issue this bill for ₹2,100.00? It gets a bill number and cannot be changed after this.')).toBeInTheDocument();
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Issue bill' }));
+  expect(within(dialog).getByText('Finalize this quotation and issue the bill for ₹2,100.00? It gets a bill number and cannot be changed after this.')).toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Finalize & bill' }));
   expect(await within(dialog).findByText('Cannot reach the server. Check your connection and try again.')).toBeInTheDocument();
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Issue bill' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Finalize & bill' }));
   expect(await within(dialog).findByText('INV/2627/0001')).toBeInTheDocument();
   expect(keys).toHaveLength(2);
   expect(keys[0]).toBeTruthy();
@@ -236,7 +237,7 @@ test('an issued bill has no edit controls', async () => {
   expect(screen.getByText(/Pay by/)).toBeInTheDocument();
   expect(screen.queryAllByRole('textbox')).toHaveLength(0);
   expect(screen.queryAllByRole('spinbutton')).toHaveLength(0);
-  for (const name of ['Issue bill', 'Delete draft', 'Add item', 'Remove']) {
+  for (const name of ['Finalize & bill', 'Delete quotation', 'Add item', 'Remove']) {
     expect(screen.queryByRole('button', { name })).toBeNull();
   }
 });
@@ -316,7 +317,7 @@ test('designers do not see the money panel', async () => {
   renderApp('/orders/o1');
   expect(await screen.findByRole('heading', { name: 'VS/ORD/2627/0007', level: 1 })).toBeInTheDocument();
   expect(screen.queryByRole('region', { name: 'Money' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Create bill' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Create quotation' })).toBeNull();
   expect(screen.queryByText('Order value')).toBeNull();
   expect(asked).toBe(false);
 });
@@ -333,12 +334,12 @@ test('a draft is read-only without the right to make bills', async () => {
     }),
   );
   renderApp('/bills/inv1');
-  expect(await screen.findByRole('heading', { name: 'Draft bill', level: 1 })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Quotation V/QO/2627/0001', level: 1 })).toBeInTheDocument();
   expect(screen.getByText('Blouse — Blouse 1 (VS/ORD/2627/0007-01)')).toBeInTheDocument();
   expect(within(totals()).getByText('₹2,100.00')).toBeInTheDocument();
-  expect(screen.getByText('Only staff who make bills can change this draft.')).toBeInTheDocument();
+  expect(screen.getByText('Only staff who make bills can change this quotation.')).toBeInTheDocument();
   expect(screen.queryAllByRole('textbox')).toHaveLength(0);
-  for (const name of ['Issue bill', 'Delete draft', 'Add item', 'Remove', 'Give a discount on the whole bill']) {
+  for (const name of ['Finalize & bill', 'Delete quotation', 'Add item', 'Remove', 'Give a discount on the whole bill']) {
     expect(screen.queryByRole('button', { name })).toBeNull();
   }
   await userEvent.click(screen.getByText('Blouse — Blouse 1 (VS/ORD/2627/0007-01)'));
@@ -362,7 +363,7 @@ test('a save refused because someone else changed the bill offers a reload', asy
     }),
   );
   renderApp('/bills/inv1');
-  await screen.findByRole('heading', { name: 'Draft bill', level: 1 });
+  await screen.findByRole('heading', { name: 'Quotation V/QO/2627/0001', level: 1 });
   const price = within(lineCard(1)).getByLabelText('Price (₹)');
   await userEvent.clear(price);
   await userEvent.type(price, '3000');
@@ -509,8 +510,62 @@ test('deleting a draft goes back to the order without an error', async () => {
     http.get('/v1/orders/o1', () => HttpResponse.json(orderDetailFixture())),
   );
   renderApp('/bills/inv1');
-  await userEvent.click(await screen.findByRole('button', { name: 'Delete draft' }));
-  await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete draft' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete quotation' }));
+  await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete quotation' }));
   expect(await screen.findByRole('heading', { name: 'VS/ORD/2627/0007', level: 1 })).toBeInTheDocument();
   expect(screen.queryByText(/could not be found/)).toBeNull();
+});
+
+test('the quotation is dated and its valid-until date is saved', async () => {
+  asFrontDesk();
+  catalog();
+  const { puts } = draftServer(draftFixture());
+  renderApp('/bills/inv1');
+  await screen.findByRole('heading', { name: 'Quotation V/QO/2627/0001', level: 1 });
+  expect(screen.getByText(/Date Wed 28 Oct/)).toBeInTheDocument();
+  const until = screen.getByLabelText('Valid until');
+  expect(until).toHaveValue('2026-11-27');
+  fireEvent.change(until, { target: { value: '2026-12-15' } });
+  await expect.poll(() => puts.length).toBe(1);
+  expect(puts[0]).toMatchObject({ version: 0, validUntil: '2026-12-15' });
+});
+
+test('Download quotation fetches the quotation PDF and saves it', async () => {
+  asFrontDesk();
+  catalog();
+  const saved = [];
+  vi.spyOn(saver, 'save').mockImplementation((blob, name) => saved.push(name));
+  server.use(
+    http.get('/v1/billing/invoices/inv1', () => HttpResponse.json({ invoice: draftFixture() })),
+    http.get('/v1/billing/invoices/inv1/quotation.pdf', () =>
+      new HttpResponse('%PDF-1.4', { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="V-QO-2627-0001.pdf"' } }),
+    ),
+  );
+  renderApp('/bills/inv1');
+  await userEvent.click(await screen.findByRole('button', { name: 'Download quotation' }));
+  await expect.poll(() => saved).toEqual(['V-QO-2627-0001.pdf']);
+});
+
+test('Download quotation says what is missing when a line has no item', async () => {
+  asFrontDesk();
+  catalog();
+  server.use(
+    http.get('/v1/billing/invoices/inv1', () => HttpResponse.json({ invoice: draftFixture() })),
+    http.get('/v1/billing/invoices/inv1/quotation.pdf', () =>
+      HttpResponse.json({ error: { code: 'QUOTATION_INCOMPLETE', message: 'Finish the quotation first: every line needs a price-list item' } }, { status: 409 }),
+    ),
+  );
+  renderApp('/bills/inv1');
+  await userEvent.click(await screen.findByRole('button', { name: 'Download quotation' }));
+  expect(await screen.findByText(/Finish the quotation first/)).toBeInTheDocument();
+});
+
+test('an issued bill names the quotation it came from', async () => {
+  asFrontDesk();
+  server.use(
+    http.get('/v1/billing/invoices/inv1', () => HttpResponse.json({ invoice: issuedFixture() })),
+    http.get('/v1/billing/documents/inv1/pdf', () => HttpResponse.json({ status: 'pending', url: null, filename: 'x.pdf' })),
+  );
+  renderApp('/bills/inv1');
+  expect(await screen.findByText('From quotation V/QO/2627/0001')).toBeInTheDocument();
 });
