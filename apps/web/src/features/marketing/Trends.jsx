@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, Group, Paper, SimpleGrid, Table, Text } from '@mantine/core';
 import { LineChart } from '../../components/charts/LineChart.jsx';
-import { count, weekLabel } from './marketingApi.js';
+import { count, crossesYear, weekLabel } from './marketingApi.js';
 
 const CHARTS = [
   ['totalFollowers', 'Total followers'],
@@ -20,9 +20,34 @@ const COLUMNS = [
   ['handleCount', 'Accounts'],
 ];
 
+const NOT_COMPARABLE = 'not comparable (accounts changed)';
+
+/**
+ * Weeks whose totals cannot be compared with the week before in the all-accounts view (`coverage`
+ * given): the number of accounts changed, or (latest week) an account is missing or new. Their sums
+ * are left out of the charts so a missing account does not look like a collapse.
+ */
+export function changedWeeks(trend, coverage) {
+  if (!coverage) return new Set();
+  const skip = new Set(trend.filter((w, i) => i > 0 && w.handleCount !== trend[i - 1].handleCount).map((w) => w.weekStart));
+  if (trend.length > 1 && (coverage.missing.length || coverage.new.length)) skip.add(trend.at(-1).weekStart);
+  return skip;
+}
+
 /** Four line charts of the last 12 weeks, one number each (never two scales on one chart), with a table view. */
 export function Trends({ trend, coverage }) {
-  const changed = [...(coverage?.missing ?? []), ...(coverage?.new ?? [])].length > 0;
+  const withYear = crossesYear(trend);
+  const skipped = changedWeeks(trend, coverage);
+  const who = coverage
+    ? [
+        coverage.missing.length ? `${coverage.missing.join(', ')} sent no numbers for the latest week` : null,
+        coverage.new.length ? `${coverage.new.join(', ')} ${coverage.new.length === 1 ? 'is' : 'are'} new` : null,
+      ].filter(Boolean)
+    : [];
+  const skippedLabels = trend.filter((w) => skipped.has(w.weekStart)).map((w) => weekLabel(w.weekStart, withYear));
+  const note = skipped.size
+    ? `${who.length ? `${who.join(' and ')}. ` : ''}${skippedLabels.join(', ')} ${skippedLabels.length === 1 ? 'is' : 'are'} left out of the charts because the set of accounts changed; the table keeps the raw totals. Choose an account to see its own trend.`
+    : null;
   const [table, setTable] = useState(false);
   return (
     <Paper component="section" aria-label="Trends" withBorder radius="md" p="md" mb="lg">
@@ -37,15 +62,9 @@ export function Trends({ trend, coverage }) {
           {table ? 'Show as charts' : 'Show as table'}
         </Button>
       </Group>
-      {changed && (
+      {note && (
         <Text size="sm" mb="sm" style={{ color: 'var(--vs-warn-text)' }}>
-          {[
-            coverage.missing.length ? `${coverage.missing.join(', ')} sent no numbers for the latest week` : null,
-            coverage.new.length ? `${coverage.new.join(', ')} ${coverage.new.length === 1 ? 'is' : 'are'} new` : null,
-          ]
-            .filter(Boolean)
-            .join(' and ')}
-          , so the latest totals below are not like for like with earlier weeks. Choose an account to see its own trend.
+          {note}
         </Text>
       )}
       {table ? (
@@ -64,7 +83,7 @@ export function Trends({ trend, coverage }) {
             <Table.Tbody>
               {trend.map((w) => (
                 <Table.Tr key={w.weekStart}>
-                  <Table.Td style={{ whiteSpace: 'nowrap' }}>{weekLabel(w.weekStart)}</Table.Td>
+                  <Table.Td style={{ whiteSpace: 'nowrap' }}>{weekLabel(w.weekStart, withYear)}</Table.Td>
                   {COLUMNS.map(([key]) => (
                     <Table.Td key={key} className="vs-figures" style={{ textAlign: 'right' }}>
                       {count(w[key])}
@@ -82,7 +101,11 @@ export function Trends({ trend, coverage }) {
               key={key}
               label={name}
               title={`${name}, last 12 weeks`}
-              points={trend.map((w) => ({ label: weekLabel(w.weekStart), value: w[key] }))}
+              points={trend.map((w) =>
+                skipped.has(w.weekStart)
+                  ? { label: weekLabel(w.weekStart, withYear), value: null, emptyText: NOT_COMPARABLE }
+                  : { label: weekLabel(w.weekStart, withYear), value: w[key] },
+              )}
               format={count}
             />
           ))}

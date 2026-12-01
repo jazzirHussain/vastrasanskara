@@ -1,10 +1,8 @@
 import { Link } from 'react-router-dom';
 import { Anchor, Loader, Text } from '@mantine/core';
 import { StatusLabel } from '../../marketing/Scorecard.jsx';
-import { STATUS, useMarketingSummary, verdictTone } from '../../marketing/marketingApi.js';
+import { STATUS, VERDICT_WORDS, useMarketingSummary, verdictTone } from '../../marketing/marketingApi.js';
 import { TileCard } from './TileCard.jsx';
-
-const TONE_WORDS = { on_track: 'All goals met', slipping: 'Some goals missed', off_track: 'Needs attention', no_data: 'Not scored yet' };
 
 /** Home: the marketing verdict for the latest uploaded week, linking to the Marketing page. */
 export function MarketingTile() {
@@ -16,7 +14,7 @@ export function MarketingTile() {
       {summary.isPending && <Loader size="sm" />}
       {data && (
         <div data-testid="marketing-tone" data-tone={tone} style={{ borderLeft: `4px solid ${STATUS[tone].colour}`, paddingLeft: 12 }}>
-          <StatusLabel status={tone} words={TONE_WORDS[tone]} />
+          <StatusLabel status={tone} words={VERDICT_WORDS[tone]} />
           <Text fw={600} mt={2}>
             {data.latestWeek ? data.verdict.text : 'No weeks uploaded yet.'}
           </Text>

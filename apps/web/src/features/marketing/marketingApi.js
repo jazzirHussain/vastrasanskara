@@ -64,10 +64,16 @@ export function verdictTone({ met, total }) {
   return met * 2 >= total ? 'slipping' : 'off_track';
 }
 
+/** The verdict banner's words per tone, matching the API's headline ('is on track' when at least half are met). */
+export const VERDICT_WORDS = { on_track: 'On track', slipping: 'Mostly on track', off_track: 'Needs attention', no_data: 'Not scored yet' };
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** '23 Nov' for a week's Monday. */
-export const weekLabel = (ymd) => `${Number(ymd.slice(8, 10))} ${MONTHS[Number(ymd.slice(5, 7)) - 1]}`;
+/** '23 Nov' for a week's Monday; '28 Dec 2026' with `withYear`. */
+export const weekLabel = (ymd, withYear = false) => `${Number(ymd.slice(8, 10))} ${MONTHS[Number(ymd.slice(5, 7)) - 1]}${withYear ? ` ${ymd.slice(0, 4)}` : ''}`;
+
+/** Whether a run of weeks crosses into another year (its labels then carry the year). */
+export const crossesYear = (weeks) => weeks.length > 0 && weeks[0].weekStart.slice(0, 4) !== weeks.at(-1).weekStart.slice(0, 4);
 
 /** '2,060' (Indian grouping), '—' for none. */
 export const count = (n) => (n === null || n === undefined ? '—' : Math.round(n).toLocaleString('en-IN'));

@@ -27,7 +27,7 @@ function linePath(points, y) {
 /**
  * One series over time (e.g. followers by week): a 2 px line in series colour 1 on a recessive
  * grid, the latest value labelled, the high and low on the axis, and a crosshair with the week's
- * value on hover, focus or tap. Missing values break the line. Single series, so no legend: the
+ * value on hover, focus or tap. Missing values break the line; a point's `emptyText` says why. Single series, so no legend: the
  * title names it. Pair with a table view on the page.
  */
 export function LineChart({ title, label, points, format = String }) {
@@ -44,14 +44,16 @@ export function LineChart({ title, label, points, format = String }) {
   const shown = picked === null ? null : points[picked];
   const dot = (i, p) => ({ left: `${xOf(i, points.length)}%`, top: y(p.value) });
 
+  const last = points.at(-1);
+  const latestText = latest ? `${format(latest.value)}${latest === last ? '' : ` (${latest.label})`}` : '—';
   return (
-    <div>
+    <div role="group" aria-label={label}>
       <Group justify="space-between" align="baseline" wrap="nowrap" mb={4}>
         <Text fw={600} size="sm">
           {label}
         </Text>
         <Text fw={600} size="lg" className="vs-figures">
-          {latest ? format(latest.value) : '—'}
+          {latestText}
         </Text>
       </Group>
       <div style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: 6 }}>
@@ -90,7 +92,7 @@ export function LineChart({ title, label, points, format = String }) {
               key={p.label}
               type="button"
               className="vs-line-hit"
-              aria-label={`${p.label}: ${p.value === null || p.value === undefined ? 'no figure' : format(p.value)}`}
+              aria-label={`${p.label}: ${p.value === null || p.value === undefined ? (p.emptyText ?? 'no figure') : format(p.value)}`}
               aria-pressed={picked === i}
               onMouseEnter={() => setPicked(i)}
               onFocus={() => setPicked(i)}
@@ -105,7 +107,7 @@ export function LineChart({ title, label, points, format = String }) {
           {points[0]?.label}
         </Text>
         <Text role="status" size="xs" c="var(--vs-ink)" className="vs-figures" fw={600}>
-          {shown ? `${shown.label}: ${shown.value === null || shown.value === undefined ? 'no figure' : format(shown.value)}` : ''}
+          {shown ? `${shown.label}: ${shown.value === null || shown.value === undefined ? (shown.emptyText ?? 'no figure') : format(shown.value)}` : ''}
         </Text>
         <Text size="xs" c="var(--vs-chart-axis)">
           {points.at(-1)?.label}

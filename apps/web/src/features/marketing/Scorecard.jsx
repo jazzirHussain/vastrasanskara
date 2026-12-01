@@ -1,9 +1,8 @@
 import { Paper, SimpleGrid, Text } from '@mantine/core';
 import { IconAlertTriangle, IconArrowDownRight, IconArrowRight, IconArrowUpRight, IconCircleCheck, IconCircleDashed, IconCircleX } from '@tabler/icons-react';
-import { STATUS, count, verdictTone } from './marketingApi.js';
+import { STATUS, VERDICT_WORDS, count, verdictTone } from './marketingApi.js';
 
 const STATUS_ICONS = { on_track: IconCircleCheck, slipping: IconAlertTriangle, off_track: IconCircleX, no_data: IconCircleDashed };
-const VERDICT_WORDS = { on_track: 'All goals met', slipping: 'Some goals missed', off_track: 'Needs attention', no_data: 'Not scored yet' };
 
 /** 'Up 3 on last week' / 'Down 1 on last week' / 'Same as last week'. */
 function changeText(value, previous) {

@@ -72,7 +72,7 @@ export function UploadWeek() {
           <Button variant="outline" leftSection={<IconDownload size={18} aria-hidden />} onClick={template}>
             Download template
           </Button>
-          <input ref={input} type="file" accept=".xlsx,.csv" aria-label="Choose filled sheet" style={hidden} onChange={choose} />
+          <input ref={input} type="file" accept=".xlsx,.csv" aria-label="Weekly sheet file" tabIndex={-1} style={hidden} onChange={choose} />
           <Button leftSection={<IconUpload size={18} aria-hidden />} loading={preview.isPending} onClick={() => input.current?.click()}>
             Choose filled sheet
           </Button>

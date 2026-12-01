@@ -99,7 +99,10 @@ test('uploading a week: template, preview with errors, save with an Idempotency-
   await userEvent.click(await screen.findByRole('button', { name: 'Download template' }));
   await expect.poll(() => saved).toEqual(['Marketing weekly template.xlsx']);
 
-  await userEvent.upload(screen.getByLabelText('Choose filled sheet'), file());
+  const input = screen.getByLabelText('Weekly sheet file');
+  expect(input).toHaveAttribute('tabindex', '-1');
+  expect(screen.getAllByRole('button', { name: 'Choose filled sheet' })).toHaveLength(1);
+  await userEvent.upload(input, file());
   await expect.poll(() => seen.previews.length).toBe(1);
   expect(seen.uploads[0]).toMatchObject({ purpose: 'marketing_sheet', contentType: XLSX, size: 2048 });
   expect(seen.previews[0]).toEqual({ fileKey: 'b1/marketing_sheet/2026/abc.xlsx', fileName: 'week.xlsx' });
@@ -139,5 +142,51 @@ test('reasons read with grouped figures and a missing or new account is flagged 
   const views = await screen.findByRole('article', { name: 'Views per reel' });
   expect(within(views).getByText('900 is below 90% of the 4-week average of 2,000')).toBeInTheDocument();
   const trends = screen.getByRole('region', { name: 'Trends' });
-  expect(within(trends).getByText(/@vs_bridal sent no numbers for the latest week and @vs_yt is new, so the latest totals/)).toBeInTheDocument();
+  expect(within(trends).getByText(/@vs_bridal sent no numbers for the latest week and @vs_yt is new. 23 Nov is left out of the charts/)).toBeInTheDocument();
+});
+
+test.each([
+  [{ met: 5, total: 5 }, 'On track', 'on_track'],
+  [{ met: 3, total: 5 }, 'Mostly on track', 'slipping'],
+  [{ met: 2, total: 5 }, 'Needs attention', 'off_track'],
+])('the verdict label matches its headline (%o)', async (counts, words, tone) => {
+  asOwner();
+  marketingServer({ summary: () => marketingSummary({ verdict: { ...counts, text: `Marketing: ${counts.met} of ${counts.total} goals met this week` } }) });
+  renderApp('/marketing');
+  const verdict = await screen.findByRole('region', { name: 'Verdict' });
+  expect(within(verdict).getByText(words)).toBeInTheDocument();
+  expect(verdict).toHaveAttribute('data-tone', tone);
+});
+
+test('a week whose set of accounts changed is left out of the charts but kept in the table', async () => {
+  asOwner();
+  const trend = marketingSummary().trend;
+  trend[1] = { ...trend[1], totalFollowers: 1200, handleCount: 1 };
+  marketingServer({ summary: () => marketingSummary({ trend }) });
+  renderApp('/marketing');
+  const trends = await screen.findByRole('region', { name: 'Trends' });
+  const chart = within(trends).getByRole('group', { name: 'Total followers' });
+  expect(within(chart).getByRole('button', { name: '23 Nov: not comparable (accounts changed)' })).toBeInTheDocument();
+  expect(within(chart).getByRole('button', { name: '16 Nov: 2,000' })).toBeInTheDocument();
+  expect(within(trends).getByText(/23 Nov is left out of the charts/)).toBeInTheDocument();
+  await userEvent.click(within(trends).getByRole('button', { name: 'Show as table' }));
+  expect(within(trends).getAllByRole('row')[2]).toHaveTextContent('1,200');
+});
+
+test('week labels carry the year when the weeks cross into a new year', async () => {
+  asOwner();
+  const [a, b] = marketingSummary().trend;
+  marketingServer({
+    summary: () =>
+      marketingSummary({
+        trend: [{ ...a, weekStart: '2026-12-28' }, { ...b, weekStart: '2027-01-04' }],
+        worth: { scope: 'instagram', weeks: [{ weekStart: '2026-12-28', leadsReported: 5, enquiries: 2, orders: 0 }, { weekStart: '2027-01-04', leadsReported: 7, enquiries: 3, orders: 1 }] },
+      }),
+  });
+  renderApp('/marketing');
+  const worth = await screen.findByRole('region', { name: 'Worth check' });
+  expect(within(worth).getByText('28 Dec 2026')).toBeInTheDocument();
+  const trends = screen.getByRole('region', { name: 'Trends' });
+  await userEvent.click(within(trends).getByRole('button', { name: 'Show as table' }));
+  expect(within(trends).getByText('4 Jan 2027')).toBeInTheDocument();
 });

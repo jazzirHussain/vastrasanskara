@@ -1,5 +1,5 @@
 import { Paper, Table, Text } from '@mantine/core';
-import { count, weekLabel } from './marketingApi.js';
+import { count, crossesYear, weekLabel } from './marketingApi.js';
 
 const plural = (n, one, many) => `${count(n)} ${n === 1 ? one : many}`;
 const sum = (weeks, key) => weeks.reduce((s, w) => s + (w[key] ?? 0), 0);
@@ -11,6 +11,7 @@ const sum = (weeks, key) => weeks.reduce((s, w) => s + (w[key] ?? 0), 0);
 export function WorthCheck({ worth }) {
   const { weeks, scope } = worth;
   const instagram = scope !== 'not_instagram';
+  const withYear = crossesYear(weeks);
   const enquiries = plural(sum(weeks, 'enquiries'), 'Instagram enquiry', 'Instagram enquiries');
   const orders = plural(sum(weeks, 'orders'), 'order', 'orders');
   const line = instagram ? `${plural(sum(weeks, 'leadsReported'), 'lead reported', 'leads reported')} → ${enquiries} → ${orders}` : `${enquiries} → ${orders}`;
@@ -49,7 +50,7 @@ export function WorthCheck({ worth }) {
           <Table.Tbody>
             {weeks.map((w) => (
               <Table.Tr key={w.weekStart}>
-                <Table.Td style={{ whiteSpace: 'nowrap' }}>{weekLabel(w.weekStart)}</Table.Td>
+                <Table.Td style={{ whiteSpace: 'nowrap' }}>{weekLabel(w.weekStart, withYear)}</Table.Td>
                 {instagram && (
                   <Table.Td className="vs-figures" style={{ textAlign: 'right' }}>
                     {count(w.leadsReported)}
