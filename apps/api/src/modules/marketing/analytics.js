@@ -37,18 +37,29 @@ export function aggregateWeeks(rows) {
 }
 
 /**
- * Weeks to score, comparing like with like. The handles are those with numbers in the latest week;
- * every week is summed over only those handles, and a week where any of them has no row is left out
- * (so a missing upload or an account added later never looks like a drop or a jump). `missing` names
- * handles seen in the rows but absent from the latest week. With one handle's rows nothing is dropped.
+ * Weeks to score, comparing like with like. The scored handles are those with numbers in the latest
+ * week that also have a row in the previous stored week; `new` names handles only in the latest week
+ * (scored from next week), `missing` names handles seen in the rows but absent from the latest week.
+ * Every week is summed over only the scored handles, and a week where any of them has no row is left
+ * out, so a missing upload or an added account never looks like a drop or a jump. With one handle's
+ * rows nothing is dropped. No scored handle means nothing to score.
  */
 export function comparableWeeks(rows) {
-  if (!rows.length) return { weeks: [], coverage: { handles: [], missing: [] } };
-  const latest = rows.reduce((m, r) => (r.weekStart > m ? r.weekStart : m), '');
-  const handles = [...new Set(rows.filter((r) => r.weekStart === latest).map((r) => r.handle))].sort();
+  if (!rows.length) return { weeks: [], coverage: { handles: [], missing: [], new: [] } };
+  const stored = [...new Set(rows.map((r) => r.weekStart))].sort();
+  const latest = stored.at(-1);
+  const previous = stored.length >= 2 ? stored.at(-2) : null;
+  const inWeek = (week) => new Set(rows.filter((r) => r.weekStart === week).map((r) => r.handle));
+  const current = inWeek(latest);
+  const before = previous ? inWeek(previous) : null;
+  const isNew = (h) => before !== null && !before.has(h);
+  const handles = [...current].filter((h) => !isNew(h)).sort();
   const seen = [...new Set(rows.map((r) => r.handle))].sort();
   const weeks = aggregateWeeks(rows.filter((r) => handles.includes(r.handle))).filter((w) => w.handleCount === handles.length);
-  return { weeks, coverage: { handles, missing: seen.filter((h) => !handles.includes(h)) } };
+  return {
+    weeks,
+    coverage: { handles, missing: seen.filter((h) => !current.has(h)), new: [...current].filter(isNew).sort() },
+  };
 }
 
 const round1 = (n) => Math.round(n * 10) / 10;

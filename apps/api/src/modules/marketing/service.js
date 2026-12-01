@@ -92,7 +92,7 @@ export async function marketingSummary(branchId, { handle, weeks = 12 } = {}) {
   const newest = await MarketingWeek.findOne(filter, { weekStart: 1 }).sort({ weekStart: -1 }).lean();
   const targets = (await readSettings(branchId)).marketingTargets;
   if (!newest) {
-    return { handles, latestWeek: null, coverage: { handles: [], missing: [] }, scorecard: buildScorecard([], targets), verdict: verdictOf([]), worth: { scope: 'instagram', weeks: [] }, trend: [] };
+    return { handles, latestWeek: null, coverage: { handles: [], missing: [], new: [] }, scorecard: buildScorecard([], targets), verdict: verdictOf([]), worth: { scope: 'instagram', weeks: [] }, trend: [] };
   }
   const since = addDaysYmd(newest.weekStart, -7 * (weeks - 1));
   const rows = await MarketingWeek.find({ ...filter, weekStart: { $gte: since } }).lean();
@@ -106,5 +106,6 @@ export async function marketingSummary(branchId, { handle, weeks = 12 } = {}) {
   const scorecard = buildScorecard(scored, targets);
   const verdict = verdictOf(scorecard);
   if (coverage.missing.length) verdict.text += ` (no numbers yet for ${coverage.missing.join(', ')} this week)`;
+  if (coverage.new.length) verdict.text += ` (new: ${coverage.new.join(', ')} \u2014 scored from next week)`;
   return { handles, latestWeek: agg.at(-1).weekStart, coverage, scorecard, verdict, worth: { scope, weeks: worthOf(agg, byDate, leadsByWeek) }, trend: trendOf(agg) };
 }
