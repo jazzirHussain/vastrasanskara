@@ -270,3 +270,13 @@ test('two loads at once number a draft without a quotation once', async () => {
   expect(new Set([a.number, b.number, c.number])).toEqual(new Set(['V/QO/2627/0002']));
   expect(await counterValue()).toBe(2);
 });
+
+test('a quotation can be found in the bills list by its number', async () => {
+  const { ops, takeOrder } = await world();
+  freeze();
+  await draftFor(await takeOrder());
+  await draftFor(await takeOrder());
+  const find = async (q) => (await ops.agent.get('/v1/billing/invoices').query({ status: 'draft', q })).body.items.map((i) => i.quotation.number);
+  expect(await find('V/QO/2627/0002')).toEqual(['V/QO/2627/0002']);
+  expect(await find('0001')).toEqual(['V/QO/2627/0001']);
+});

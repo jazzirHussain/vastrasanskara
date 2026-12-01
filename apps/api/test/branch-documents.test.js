@@ -40,3 +40,13 @@ test('new branch fields default sensibly', async () => {
   expect(b.prefixes.quotation).toBe('V/QO');
   expect(b.invoiceTerms).toContain('Goods once sold');
 });
+
+test('the signature can be read only by those who edit settings or see money', async () => {
+  const { agent } = await loginAs(app, { roles: ['admin'] });
+  const { body } = await agent.post('/v1/files/upload-url').send({ purpose: 'branch_signature', contentType: 'image/png', size: 3 });
+  const { agent: designer } = await loginAs(app, { roles: ['designer'] });
+  const { agent: ops } = await loginAs(app, { roles: ['operations'] });
+  expect((await designer.get('/v1/files/url').query({ key: body.key })).status).toBe(404);
+  expect((await ops.get('/v1/files/url').query({ key: body.key })).status).toBe(200);
+  expect((await agent.get('/v1/files/url').query({ key: body.key })).status).toBe(200);
+});

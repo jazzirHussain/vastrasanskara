@@ -297,10 +297,13 @@ export async function listInvoices(branchId, { status, customerId, orderId, payS
   const range = dateRange(from, to);
   if (range) filter.date = range;
   const term = q?.trim();
-  if (term) filter.number = { $regex: `${escapeRegex(term)}$`, $options: 'i' };
-
   // Paying and overdue only mean something for issued bills.
   const and = [];
+  // A bill is found by the end of its number, a draft also by its quotation number.
+  if (term) {
+    const ending = { $regex: `${escapeRegex(term)}$`, $options: 'i' };
+    and.push({ $or: [{ number: ending }, { 'quotation.number': ending }] });
+  }
   if (payStatus || overdue !== undefined) filter.status = 'issued';
   if (payStatus === 'paid') filter['settlement.balance'] = { $lte: 0 };
   if (payStatus === 'unpaid') {
