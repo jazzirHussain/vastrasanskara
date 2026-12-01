@@ -156,7 +156,8 @@ test('summary: scorecard, targets, trend, handles and worth counts', async () =>
   const one = await ops.agent.get('/v1/marketing/summary?handle=B');
   expect(one.status, JSON.stringify(one.body)).toBe(200);
   expect(one.body.trend).toHaveLength(2);
-  expect(one.body.scorecard[0]).toMatchObject({ value: 1, status: 'off_track' });
+  expect(one.body.scorecard[0]).toMatchObject({ value: 1, target: null });
+  expect(one.body.scoring).toBe('trend_only');
   expect((await ops.agent.get('/v1/marketing/summary?handle=%40%40B')).body.scorecard[0].value).toBe(1);
   expect((await ops.agent.get('/v1/marketing/summary?handle=a%20b')).status).toBe(400);
   expect((await ops.agent.get('/v1/marketing/summary?account=MySpace|@a')).status).toBe(400);
@@ -243,4 +244,35 @@ test('summary: with an account missing, goals wait and only scored metrics count
   expect(r.body.scorecard.find((m) => m.metric === 'posts')).toMatchObject({ status: 'no_data', reason: 'Waiting for numbers from Instagram · @b' });
   expect(r.body.verdict).toMatchObject({ met: 4, total: 4 });
   expect(r.body.verdict.text).toBe('Marketing is on track: 4 of 4 goals met (no numbers yet for Instagram · @b this week)');
+});
+
+test('summary: an account filter with several accounts is scored on trend only; one account keeps the goals', async () => {
+  const { admin, ops, branchId } = await world();
+  await seed(branchId, [
+    { weekStart: '2026-11-16', posts: 4 },
+    { weekStart: '2026-11-16', handle: '@b', posts: 4 },
+    { weekStart: '2026-11-23', posts: 4 },
+    { weekStart: '2026-11-23', handle: '@b', posts: 4 },
+  ]);
+  const put = await admin.agent.put('/v1/settings').send({ marketingTargets: { posts: 40, reels: null, followersGained: null, viewsPerReel: null, leads: null } });
+  expect(put.status, JSON.stringify(put.body)).toBe(200);
+  const all = await ops.agent.get('/v1/marketing/summary');
+  expect(all.body.scoring).toBe('goals');
+  expect(all.body.scorecard.find((m) => m.metric === 'posts').target).toBe(40);
+  for (const q of ['handle=%40a', 'account=Instagram%7C%40a']) {
+    const r = await ops.agent.get(`/v1/marketing/summary?${q}`);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body.scoring).toBe('trend_only');
+    expect(r.body.scorecard.find((m) => m.metric === 'posts')).toMatchObject({ target: null, status: 'on_track' });
+  }
+  await MarketingWeek.deleteMany({ branchId, handle: '@b' });
+  const one = await ops.agent.get('/v1/marketing/summary?handle=%40a');
+  expect(one.body.scoring).toBe('goals');
+  expect(one.body.scorecard.find((m) => m.metric === 'posts')).toMatchObject({ target: 40, status: 'off_track' });
+});
+
+test('verdictOf: nothing scored is "Not enough numbers yet to judge this week"; one goal is singular', () => {
+  const m = (status, metric = 'posts') => ({ metric, status });
+  expect(verdictOf([m('no_data'), m('on_track', 'totalFollowers')])).toEqual({ met: 0, total: 0, text: 'Not enough numbers yet to judge this week' });
+  expect(verdictOf([m('on_track')]).text).toBe('Marketing is on track: 1 of 1 goal met');
 });

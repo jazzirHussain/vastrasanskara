@@ -138,9 +138,9 @@ export function verdictOf(scorecard) {
   const scored = scorecard.filter((m) => m.metric !== 'totalFollowers' && m.status !== 'no_data');
   const total = scored.length;
   const met = scored.filter((m) => m.status === 'on_track').length;
-  if (total === 0) return { met, total, text: NOT_ENOUGH };
+  if (total === 0) return { met, total, text: 'Not enough numbers yet to judge this week' };
   const state = met === total ? 'is on track' : met * 2 >= total ? 'is mostly on track' : 'needs attention';
-  return { met, total, text: `Marketing ${state}: ${met} of ${total} goals met` };
+  return { met, total, text: `Marketing ${state}: ${met} of ${total} ${total === 1 ? 'goal' : 'goals'} met` };
 }
 
 /** The weekly trend lines, oldest first, with each week's account ids (to spot a changed set). */

@@ -18,7 +18,7 @@ export const MARKETING_COLUMNS = Object.freeze([
   { key: 'reach', header: 'Reach', kind: 'count', required: false, example: 12000, help: 'Whole number; optional.' },
   { key: 'interactions', header: 'Interactions', kind: 'count', required: false, example: 640, help: 'Likes + comments + shares + saves; optional.' },
   { key: 'leads', header: 'Leads generated', kind: 'count', required: true, example: 6, help: 'DMs, calls and forms the team counts as leads.' },
-  { key: 'notes', header: 'Notes', kind: 'text', required: false, example: 'EXAMPLE: Bridal reel did well', help: 'Optional. A row whose notes start with EXAMPLE is skipped.' },
+  { key: 'notes', header: 'Notes', kind: 'text', required: false, example: 'EXAMPLE: Bridal reel did well', help: 'Optional. A row whose notes start with EXAMPLE: is skipped.' },
 ]);
 
 const blank = (v) => v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
@@ -66,8 +66,8 @@ export function normaliseHandle(raw) {
 /** One account (platform and handle): its id ('Instagram|@a', the summary's `account`) and label. */
 export const marketingAccount = ({ platform, handle }) => ({ id: `${platform}|${handle}`, platform, handle, label: `${platform} · ${handle}` });
 
-/** The template's example row (and any row copied from it) has notes starting EXAMPLE. */
-const isExample = (notes) => typeof notes === 'string' && /^example/i.test(notes.trim());
+/** The template's example row (and any row copied from it) has notes starting `EXAMPLE:` (exact case). */
+const isExample = (notes) => typeof notes === 'string' && notes.trim().startsWith('EXAMPLE:');
 
 /**
  * Reads one sheet row. `cells` is keyed by column key (raw cell values). Answers

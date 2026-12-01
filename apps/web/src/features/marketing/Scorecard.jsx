@@ -30,7 +30,7 @@ export function StatusLabel({ status, words }) {
 }
 
 /** The one-line answer: are the marketing team gaining worth this week. */
-export function Verdict({ verdict, latestWeek }) {
+export function Verdict({ verdict, latestWeek, scoring }) {
   const tone = verdictTone(verdict);
   return (
     <Paper
@@ -47,6 +47,11 @@ export function Verdict({ verdict, latestWeek }) {
       <Text fw={600} mt={4} lh={1.3} className="vs-display" style={{ fontSize: 'clamp(17px, 2.4vw, 20px)' }}>
         {verdict.text}
       </Text>
+      {scoring === 'trend_only' && (
+        <Text size="sm" c="var(--vs-muted)" mt={4}>
+          Goals are for all accounts together, so this account is judged against its own 4-week average.
+        </Text>
+      )}
       {latestWeek && (
         <Text size="sm" c="var(--vs-muted)" mt={4}>
           Week starting {new Date(`${latestWeek}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}

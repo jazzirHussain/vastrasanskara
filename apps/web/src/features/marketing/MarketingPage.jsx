@@ -53,7 +53,7 @@ export function MarketingPage() {
               style={{ minWidth: 220 }}
             />
           </Group>
-          <Verdict verdict={data.verdict} latestWeek={data.latestWeek} />
+          <Verdict verdict={data.verdict} latestWeek={data.latestWeek} scoring={data.scoring} />
           <Scorecard items={data.scorecard} />
           {data.worth.weeks.length > 0 && <WorthCheck worth={data.worth} />}
           {data.trend.length > 0 && <Trends trend={data.trend} coverage={account ? null : data.coverage} />}

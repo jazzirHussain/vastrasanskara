@@ -38,8 +38,16 @@ test('a handle always has one leading @ and is lower-cased; empty or spaced hand
 test('a row whose Notes start with EXAMPLE is skipped, not read', () => {
   const ok = { weekStart: '2026-11-30', platform: 'Instagram', handle: '@a', posts: 1, reels: 1, followersGained: 1, totalFollowers: 1, reelViews: 1, leads: 1 };
   expect(parseMarketingRow({ ...ok, notes: 'EXAMPLE: copy the layout' })).toEqual({ data: null, errors: [], example: true });
-  expect(parseMarketingRow({ ...ok, notes: ' example row', posts: 'x' })).toMatchObject({ data: null, errors: [], example: true });
+  expect(parseMarketingRow({ ...ok, notes: ' EXAMPLE: row', posts: 'x' })).toMatchObject({ data: null, errors: [], example: true });
   expect(parseMarketingRow({ ...ok, notes: 'An example of a good week' }).data).toBeTruthy();
   const example = Object.fromEntries(MARKETING_COLUMNS.map((c) => [c.key, c.example]));
   expect(parseMarketingRow(example).example).toBe(true);
+});
+
+test('only the exact, case-sensitive EXAMPLE: prefix marks an example row', () => {
+  const ok = { weekStart: '2026-11-30', platform: 'Instagram', handle: '@a', posts: 4, reels: 2, followersGained: 3, totalFollowers: 100, reelViews: 10, leads: 1 };
+  expect(parseMarketingRow({ ...ok, notes: 'EXAMPLE: x' }).example).toBe(true);
+  expect(parseMarketingRow({ ...ok, notes: 'Example of a great week' }).data).toBeTruthy();
+  expect(parseMarketingRow({ ...ok, notes: 'example: x' }).data).toBeTruthy();
+  expect(MARKETING_COLUMNS.find((c) => c.key === 'notes').example.startsWith('EXAMPLE:')).toBe(true);
 });

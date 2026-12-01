@@ -208,3 +208,21 @@ test('week labels carry the year when the weeks cross into a new year', async ()
   await userEvent.click(within(trends).getByRole('button', { name: 'Show as table' }));
   expect(within(trends).getByText('4 Jan 2027')).toBeInTheDocument();
 });
+
+test('a single account judged on trend says goals are for all accounts together', async () => {
+  asOwner();
+  marketingServer({ summary: () => marketingSummary({ scoring: 'trend_only' }) });
+  renderApp('/marketing');
+  const verdict = await screen.findByRole('region', { name: 'Verdict' });
+  expect(within(verdict).getByText('Goals are for all accounts together, so this account is judged against its own 4-week average.')).toBeInTheDocument();
+});
+
+test('with goals scoring there is no trend-only line, and an unscored verdict is neutral', async () => {
+  asOwner();
+  marketingServer({ summary: () => marketingSummary({ scoring: 'goals', verdict: { met: 0, total: 0, text: 'Not enough numbers yet to judge this week' } }) });
+  renderApp('/marketing');
+  const verdict = await screen.findByRole('region', { name: 'Verdict' });
+  expect(within(verdict).queryByText(/Goals are for all accounts together/)).not.toBeInTheDocument();
+  expect(within(verdict).queryByText('Needs attention')).not.toBeInTheDocument();
+  expect(verdict).toHaveAttribute('data-tone', 'no_data');
+});

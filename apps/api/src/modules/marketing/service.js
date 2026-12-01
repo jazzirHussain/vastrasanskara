@@ -100,7 +100,7 @@ export async function marketingSummary(branchId, { account, handle, weeks = 12 }
   const newest = await MarketingWeek.findOne(filter, { weekStart: 1 }).sort({ weekStart: -1 }).lean();
   const targets = (await readSettings(branchId)).marketingTargets;
   if (!newest) {
-    return { accounts, latestWeek: null, coverage: { accounts: [], missing: [], new: [] }, scorecard: buildScorecard([], targets), verdict: verdictOf([]), worth: { scope: 'instagram', weeks: [] }, trend: [] };
+    return { accounts, scoring: 'goals', latestWeek: null, coverage: { accounts: [], missing: [], new: [] }, scorecard: buildScorecard([], targets), verdict: verdictOf([]), worth: { scope: 'instagram', weeks: [] }, trend: [] };
   }
   const since = addDaysYmd(newest.weekStart, -7 * (weeks - 1));
   const rows = await MarketingWeek.find({ ...filter, weekStart: { $gte: since } }).lean();
@@ -111,12 +111,20 @@ export async function marketingSummary(branchId, { account, handle, weeks = 12 }
   const scope = (handle || account) && !instagram.length ? 'not_instagram' : 'instagram';
   const leadsByWeek = scope === 'instagram' ? new Map(aggregateWeeks(instagram).map((w) => [w.weekStart, w.leads])) : null;
   const byDate = await enquiriesBySourcePerDay(branchId, 'instagram', { from: agg[0].weekStart, to: addDaysYmd(agg.at(-1).weekStart, 6) });
-  const scorecard = buildScorecard(scored, targets, { waitingFor: [...coverage.missing, ...coverage.new] });
+  // Goals are for all accounts together: one account of several is judged on its own trend only.
+  const filtered = Boolean(handle || account);
+  let several = false;
+  if (filtered) {
+    const inWindow = await MarketingWeek.find({ branchId, weekStart: { $gte: since } }, { _id: 0, platform: 1, handle: 1 }).lean();
+    several = new Set(inWindow.map((r) => `${r.platform}|${r.handle}`)).size > 1;
+  }
+  const scoring = several ? 'trend_only' : 'goals';
+  const scorecard = buildScorecard(scored, several ? {} : targets, { waitingFor: [...coverage.missing, ...coverage.new] });
   const verdict = verdictOf(scorecard);
   if (coverage.missing.length) verdict.text += ` (no numbers yet for ${listText(coverage.missing)} this week)`;
   if (coverage.new.length) {
     const one = coverage.new.length === 1;
     verdict.text += ` (${listText(coverage.new)} ${one ? 'has' : 'have'} no numbers for last week, so ${one ? 'it is' : 'they are'} left out until next week)`;
   }
-  return { accounts, latestWeek: agg.at(-1).weekStart, coverage, scorecard, verdict, worth: { scope, weeks: worthOf(agg, byDate, leadsByWeek) }, trend: trendOf(agg) };
+  return { accounts, scoring, latestWeek: agg.at(-1).weekStart, coverage, scorecard, verdict, worth: { scope, weeks: worthOf(agg, byDate, leadsByWeek) }, trend: trendOf(agg) };
 }
