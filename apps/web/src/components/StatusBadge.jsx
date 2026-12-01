@@ -9,7 +9,7 @@ const STATUSES = {
   ready: ['Ready', 'neem'],
   picked_up: ['Picked up', 'neem'],
   rejected: ['Rejected', 'kumkum'],
-  rush: ['Rush', 'kumkum'],
+  rush: ['Rush', 'haldi'],
   late: ['Late', 'kumkum'],
   tight: ['Tight schedule', 'haldi'],
   inactive: ['Inactive', 'muted'],
@@ -27,7 +27,7 @@ const { heritage, bronze, sage, kumkum } = theme.colors;
 // Text on a light tint of the same hue; small text uses shade 8 where shade 6 would fail AA.
 const TINTS = {
   indigo: [heritage[6], heritage[1]],
-  haldi: [bronze[8], '#F1E4CC'],
+  haldi: [bronze[8], 'var(--vs-warn-bg)'],
   neem: [sage[8], sage[1]],
   kumkum: [kumkum[6], kumkum[0]],
   muted: [tokens.muted, tokens.rule],

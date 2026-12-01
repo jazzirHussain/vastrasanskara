@@ -23,7 +23,8 @@ function GstFilesCard() {
           <TextInput label="Month" placeholder="YYYY-MM" value={month} onChange={(e) => setMonth(e.currentTarget.value)} styles={{ label: { color: 'var(--vs-chalk)' } }} />
           <Button
             size="md"
-            color="haldi"
+            variant="white"
+            color="heritage"
             loading={request.isPending}
             onClick={() => request.mutate(withKey({ kind: 'gst_pack', format: 'xlsx', params: { month } }))}
           >
