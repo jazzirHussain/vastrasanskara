@@ -1,3 +1,5 @@
+import { theme, tokens } from '../theme.js';
+
 const STATUSES = {
   active: ['Active', 'indigo'],
   on_hold: ['On hold', 'haldi'],
@@ -21,12 +23,14 @@ const STATUSES = {
   overdue: ['Overdue', 'kumkum'],
 };
 
+const { heritage, bronze, sage, kumkum } = theme.colors;
+// Text on a light tint of the same hue; small text uses shade 8 where shade 6 would fail AA.
 const TINTS = {
-  indigo: ['var(--vs-indigo)', '#EEEFF7'],
-  haldi: ['#875C0C', '#FCF5E6'],
-  neem: ['var(--vs-neem)', '#EBF4EE'],
-  kumkum: ['var(--vs-kumkum)', '#FBEDEF'],
-  muted: ['var(--vs-muted)', '#EEEFF4'],
+  indigo: [heritage[6], heritage[1]],
+  haldi: [bronze[8], '#F1E4CC'],
+  neem: [sage[8], sage[1]],
+  kumkum: [kumkum[6], kumkum[0]],
+  muted: [tokens.muted, tokens.rule],
 };
 
 /** Order, garment and bill statuses and flags (rush, late, tight), coloured by meaning. */

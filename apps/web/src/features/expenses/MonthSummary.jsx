@@ -21,7 +21,7 @@ function CategoryRow({ row, share, selected, onPick }) {
         font: 'inherit',
         color: 'inherit',
         cursor: 'pointer',
-        background: selected ? '#EEEFF7' : 'transparent',
+        background: selected ? 'var(--vs-selected)' : 'transparent',
         border: 0,
         borderBottom: '1px solid var(--vs-rule)',
       }}

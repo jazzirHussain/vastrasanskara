@@ -70,3 +70,25 @@ test('EmptyState shows the next step', () => {
   expect(screen.getByRole('heading', { name: 'No orders yet' })).toBeInTheDocument();
   expect(screen.getByText('Take the first order.')).toBeInTheDocument();
 });
+
+test('StatusBadge tones come from the heritage palette', () => {
+  wrap(<><StatusBadge status="on_hold" /><StatusBadge status="paid" /><StatusBadge status="overdue" /><StatusBadge status="draft" /></>);
+  const color = (name) => screen.getByText(name).style.color;
+  const { bronze, sage, kumkum } = theme.colors;
+  const rgb = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+  expect(color('On hold')).toBe(rgb(bronze[8]));
+  expect(color('Paid')).toBe(rgb(sage[8]));
+  expect(color('Overdue')).toBe(rgb(kumkum[6]));
+  expect(new Set(['On hold', 'Paid', 'Overdue', 'Quotation'].map(color)).size).toBe(4);
+});
+
+test('no source file outside the theme and stylesheets carries an old palette hex', () => {
+  const OLD = ['#2E336B', '#EEEFF7', '#B8324A', '#FBEDEF', '#C98A12', '#FCF5E6', '#875C0C', '#664609', '#3C7A56', '#EBF4EE', '#F4F5F9', '#1C1F3A', '#EEEFF4', '#FBFBFD', '#F8F8FC', '#E6E7EF', '#F0F1F6', '#5C607A'];
+  const sources = import.meta.glob('/src/**/*.{js,jsx}', { query: '?raw', import: 'default', eager: true });
+  const files = Object.keys(sources).filter((f) => !/\.test\./.test(f) && !f.endsWith('/theme.js'));
+  const hits = files.filter((f) => {
+    const text = sources[f].toUpperCase();
+    return OLD.some((h) => text.includes(h));
+  });
+  expect(hits).toEqual([]);
+});

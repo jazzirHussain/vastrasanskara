@@ -30,11 +30,20 @@ export const tokens = Object.freeze({
 const UI_FONT = 'Figtree, system-ui, -apple-system, "Segoe UI", sans-serif';
 export const DISPLAY_FONT = '"Young Serif", Georgia, serif';
 
+// Light-variant alerts colour their title and icon with shade 6, which is too pale for sage and
+// borderline for bronze as small text; draw them from shade 8 instead.
+const ALERT_TEXT = { neem: sage[8], green: sage[8], haldi: bronze[8], yellow: bronze[8] };
+export const alertStyles = (_theme, props) => {
+  const text = ALERT_TEXT[props.color];
+  return text ? { title: { color: text }, icon: { color: text } } : {};
+};
+
 export const theme = createTheme({
   colors: { heritage, bronze, sage, kumkum, indigo: heritage, haldi: bronze, neem: sage, red: kumkum, yellow: bronze, green: sage },
   primaryColor: 'heritage',
   primaryShade: 6,
   // Sage[6] is too light for white text; auto-contrast gives filled sage charcoal text.
+  // Note: autoContrast also applies to Mantine's built-in colours when they are filled.
   autoContrast: true,
   luminanceThreshold: 0.2,
   black: tokens.charcoal,
@@ -63,6 +72,7 @@ export const theme = createTheme({
     Modal: { defaultProps: { radius: 'md', shadow: 'lg' } },
     Drawer: { defaultProps: { shadow: 'lg' } },
     Menu: { defaultProps: { shadow: 'md', radius: 'md' } },
+    Alert: { styles: alertStyles },
     Badge: { defaultProps: { tt: 'none' } },
     Button: { defaultProps: { fw: 600 } },
   },

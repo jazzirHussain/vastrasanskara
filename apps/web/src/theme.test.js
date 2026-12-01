@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { theme, tokens } from './theme.js';
+import { alertStyles, theme, tokens } from './theme.js';
+
 
 const lin = (c) => {
   const v = c / 255;
@@ -14,6 +16,9 @@ const contrast = (a, b) => {
   const [x, y] = [lum(a), lum(b)];
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
+
+// __dirname (set by vitest) is this file's folder, so the suite passes from any working directory.
+const appCss = readFileSync(join(__dirname, 'styles/app.css'), 'utf8');
 
 const { heritage, bronze, sage, kumkum } = theme.colors;
 
@@ -64,9 +69,20 @@ describe('heritage palette', () => {
   });
 
   it('remaps the css variables', () => {
-    const text = readFileSync('src/styles/app.css', 'utf8').toLowerCase();
+    const text = appCss.toLowerCase();
     expect(text).toContain('--vs-chalk: #f6f1e8');
     expect(text).toContain('--vs-indigo: #4b3527');
     expect(text).toContain('--vs-ivory: #f6f1e8');
+  });
+
+  it('draws sage and bronze alert titles from shade 8', () => {
+    for (const color of ['neem', 'green']) {
+      expect(alertStyles(theme, { color }).title.color).toBe(sage[8]);
+    }
+    for (const color of ['haldi', 'yellow']) {
+      expect(alertStyles(theme, { color }).icon.color).toBe(bronze[8]);
+    }
+    expect(alertStyles(theme, { color: 'red' })).toEqual({});
+    expect(contrast(sage[8], sage[0])).toBeGreaterThanOrEqual(4.5);
   });
 });

@@ -80,11 +80,11 @@ export function DatesStep({ draft, update, settings, today, problem }) {
                   </div>
                   <StageThread stagePlan={plan.stagePlan} currentStage="order_taken" status="in_progress" tight={plan.tightSchedule} />
                   {plan.tightSchedule && (
-                    <div style={{ marginTop: 12, padding: '8px 12px', borderRadius: 6, background: '#FCF5E6', borderLeft: '3px solid var(--vs-haldi)' }}>
-                      <Text size="sm" fw={600} c="#875C0C">
+                    <div style={{ marginTop: 12, padding: '8px 12px', borderRadius: 6, background: 'var(--vs-warn-bg)', borderLeft: '3px solid var(--vs-haldi)' }}>
+                      <Text size="sm" fw={600} c="var(--vs-warn-text)">
                         Tight schedule
                       </Text>
-                      <Text size="sm" c="#664609">
+                      <Text size="sm" c="var(--vs-warn-ink)">
                         {shortenedText(plan.shortened)}
                       </Text>
                     </div>
