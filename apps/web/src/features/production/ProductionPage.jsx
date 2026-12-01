@@ -33,7 +33,7 @@ function StageTile({ count, pressed, onClick }) {
         minWidth: 128,
         padding: '10px 12px',
         borderColor: pressed ? 'var(--vs-indigo)' : undefined,
-        background: pressed ? '#EEEFF7' : undefined,
+        background: pressed ? 'var(--vs-selected)' : undefined,
         opacity: total === 0 && !pressed ? 0.6 : 1,
       }}
     >
@@ -45,7 +45,7 @@ function StageTile({ count, pressed, onClick }) {
       </Text>
       <Group gap={8}>
         {count.withVendor > 0 && (
-          <Text size="xs" c="#875C0C">
+          <Text size="xs" c="var(--vs-warn-text)">
             {count.withVendor} with vendor
           </Text>
         )}

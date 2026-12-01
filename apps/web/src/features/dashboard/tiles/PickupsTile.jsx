@@ -6,7 +6,7 @@ import { TileCard } from './TileCard.jsx';
 const PAYMENT = {
   paid: ['Paid', 'neem'],
   part_paid: ['Part paid', 'haldi'],
-  unpaid: ['Not paid', 'kumkum'],
+  unpaid: ['Not paid', 'haldi'],
   advance_only: ['Advance taken', 'indigo'],
   nothing_yet: ['Nothing paid', 'gray'],
 };

@@ -131,8 +131,8 @@ function StepThread({ step, onPick }) {
             >
               <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
                 {state === 'done' && <circle cx="8" cy="8" r="5" fill="var(--vs-indigo)" />}
-                {state === 'current' && <circle cx="8" cy="8" r="6" fill="#fff" stroke="var(--vs-indigo)" strokeWidth="2.5" />}
-                {state === 'upcoming' && <circle cx="8" cy="8" r="4" fill="#fff" stroke="var(--vs-rule)" strokeWidth="2" />}
+                {state === 'current' && <circle cx="8" cy="8" r="6" fill="var(--vs-card)" stroke="var(--vs-indigo)" strokeWidth="2.5" />}
+                {state === 'upcoming' && <circle cx="8" cy="8" r="4" fill="var(--vs-card)" stroke="var(--vs-sandal)" strokeWidth="2" />}
               </svg>
               {i + 1} {label}
             </button>

@@ -1,12 +1,26 @@
 :root {
-  --vs-indigo: #2e336b;
-  --vs-ink: #1c1f3a;
-  --vs-chalk: #f4f5f9;
-  --vs-kumkum: #b8324a;
-  --vs-haldi: #c98a12;
-  --vs-neem: #3c7a56;
-  --vs-rule: #dadce8;
-  --vs-muted: #5c607a;
+  --vs-ivory: #f6f1e8;
+  --vs-sandal: #d9c7ae;
+  --vs-clay: #c2a484;
+  --vs-heritage: #4b3527;
+  --vs-bronze: #87653b;
+  --vs-sage: #7e8a6d;
+  --vs-kumkum: #8c2e2c;
+  /* Old names, same colours. */
+  --vs-indigo: #4b3527;
+  --vs-ink: #1d1a18;
+  --vs-chalk: #f6f1e8;
+  --vs-haldi: #87653b;
+  --vs-neem: #7e8a6d;
+  --vs-rule: #e4d8c6;
+  --vs-card: #fbf8f2; /* cards and panels: a lifted ivory */
+  --vs-band: #efe6d6; /* table headers and bands: a sandalwood tint */
+  --vs-hover: #f1e9db;
+  --vs-selected: #ebdfcd;
+  --vs-warn-bg: #f3ead9;
+  --vs-warn-text: #5d472d; /* bronze 8 */
+  --vs-warn-ink: #473826; /* bronze 9 */
+  --vs-muted: #5e4f42;
   --vs-display: 'Young Serif', Georgia, serif;
   --vs-sidebar: 216px;
 }
@@ -61,7 +75,7 @@ body {
   gap: 12px;
   padding: 9px 10px;
   border-radius: 6px;
-  color: rgba(244, 245, 249, 0.78);
+  color: rgba(246, 241, 232, 0.78);
   text-decoration: none;
   font-weight: 500;
   position: relative;
@@ -69,12 +83,12 @@ body {
 
 .vs-nav-link:hover {
   color: var(--vs-chalk);
-  background: rgba(244, 245, 249, 0.08);
+  background: rgba(246, 241, 232, 0.08);
 }
 
 .vs-nav-link[aria-current='page'] {
   color: var(--vs-chalk);
-  background: rgba(244, 245, 249, 0.14);
+  background: rgba(246, 241, 232, 0.14);
 }
 
 /* The active page is marked with a knot, as on the stage thread. */
@@ -85,10 +99,14 @@ body {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--vs-haldi);
+  background: var(--vs-clay);
 }
 
-.vs-nav-link:focus-visible,
+.vs-nav-link:focus-visible {
+  outline: 2px solid var(--vs-clay); /* clay on heritage brown 4.9:1; bronze would be 2.2:1 */
+  outline-offset: 2px;
+}
+
 .vs-bottom-link:focus-visible,
 .vs-row:focus-visible {
   outline: 2px solid var(--vs-haldi);
@@ -97,7 +115,7 @@ body {
 
 .vs-sidebar-footer {
   margin-top: auto;
-  border-top: 1px solid rgba(244, 245, 249, 0.16);
+  border-top: 1px solid rgba(246, 241, 232, 0.16);
   padding: 14px 10px 0;
   display: flex;
   flex-direction: column;
@@ -148,7 +166,7 @@ body {
   align-items: end;
   height: calc(64px + env(safe-area-inset-bottom));
   padding: 0 4px env(safe-area-inset-bottom);
-  background: #fff;
+  background: var(--vs-card);
   border-top: 1px solid var(--vs-rule);
 }
 
@@ -190,7 +208,7 @@ body {
   background: var(--vs-indigo);
   color: var(--vs-chalk);
   margin-top: -26px;
-  box-shadow: 0 0 0 4px var(--vs-chalk), 0 6px 16px rgba(46, 51, 107, 0.35);
+  box-shadow: 0 0 0 4px var(--vs-chalk), 0 6px 16px rgba(75, 53, 39, 0.35);
 }
 
 /* ---- Lists ---- */
@@ -198,7 +216,7 @@ body {
 .vs-table {
   width: 100%;
   border-collapse: collapse;
-  background: #fff;
+  background: var(--vs-card);
   border: 1px solid var(--vs-rule);
   border-radius: 10px;
   overflow: hidden;
@@ -211,7 +229,7 @@ body {
   color: var(--vs-muted);
   padding: 10px 16px;
   border-bottom: 1px solid var(--vs-rule);
-  background: #fbfbfd;
+  background: var(--vs-band);
 }
 
 .vs-table td {
@@ -230,11 +248,11 @@ body {
 
 .vs-row[tabindex]:hover td,
 .vs-stack-row[tabindex]:hover {
-  background: #f8f8fc;
+  background: var(--vs-hover);
 }
 
 .vs-stack {
-  background: #fff;
+  background: var(--vs-card);
   border: 1px solid var(--vs-rule);
   border-radius: 10px;
 }
@@ -252,7 +270,7 @@ body {
 }
 
 .vs-panel {
-  background: #fff;
+  background: var(--vs-card);
   border: 1px solid var(--vs-rule);
   border-radius: 10px;
 }
