@@ -230,3 +230,43 @@ test('the bills list carries the quotation of a draft row', async () => {
   expect(res.status).toBe(200);
   expect(res.body.items[0].quotation).toEqual({ number: 'V/QO/2627/0001', date: '2026-10-15', validUntil: '2026-10-22' });
 });
+
+// --- Drafts left without a quotation (made by the release before quotations) ------------------------
+
+const legacyDraft = async (takeOrder) => {
+  const draft = await draftFor(await takeOrder());
+  await Invoice.collection.updateOne({ _id: new mongoose.Types.ObjectId(draft.id) }, { $set: { quotation: null } });
+  return draft;
+};
+
+test('a draft without a quotation gets a number on its first save, and keeps it', async () => {
+  const { ops, takeOrder } = await world();
+  freeze();
+  const draft = await legacyDraft(takeOrder);
+  const first = await put(ops, draft, { validUntil: '2026-10-30' });
+  expect(first.status, JSON.stringify(first.body)).toBe(200);
+  expect(first.body.invoice.quotation).toEqual({ number: 'V/QO/2627/0002', date: '2026-10-15', validUntil: '2026-10-30' });
+  const again = await put(ops, first.body.invoice, {});
+  expect(again.body.invoice.quotation.number).toBe('V/QO/2627/0002');
+  expect(await counterValue()).toBe(2);
+});
+
+test('a draft without a quotation gets a number when its PDF is downloaded', async () => {
+  const { ops, takeOrder } = await world();
+  freeze();
+  const draft = await legacyDraft(takeOrder);
+  const r = await getPdf(ops, draft);
+  expect(r.status).toBe(200);
+  expect(r.headers['content-disposition']).toBe('attachment; filename="V-QO-2627-0002.pdf"');
+  expect((await Invoice.findById(draft.id).lean()).quotation).toMatchObject({ number: 'V/QO/2627/0002', date: '2026-10-15', validUntil: '2026-10-22' });
+});
+
+test('two loads at once number a draft without a quotation once', async () => {
+  const { takeOrder } = await world();
+  freeze();
+  const draft = await legacyDraft(takeOrder);
+  const branchId = await branchIdOf();
+  const [a, b, c] = await Promise.all([quotationSnapshot(branchId, draft.id), quotationSnapshot(branchId, draft.id), quotationSnapshot(branchId, draft.id)]);
+  expect(new Set([a.number, b.number, c.number])).toEqual(new Set(['V/QO/2627/0002']));
+  expect(await counterValue()).toBe(2);
+});
