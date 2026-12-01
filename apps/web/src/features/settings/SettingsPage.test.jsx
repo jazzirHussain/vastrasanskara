@@ -112,17 +112,19 @@ test('business: an invalid IFSC shows the API field error', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Save business details' }));
   expect(await screen.findByText('Invalid IFSC')).toBeInTheDocument();
 });
-test('business: a saved signature key is sent back and an old branch gets no null bank', async () => {
+test('business: a saved signature key is sent back and an old branch gets a bank object and default terms', async () => {
   asAdmin();
   server.use(http.get('/v1/settings', () => HttpResponse.json(defaultSettings)),
-             http.get('/v1/branch', () => HttpResponse.json({ ...defaultBranch, signatureKey: 'sig/1.png', bank: { accountName: 'A', accountNumber: '123456', ifsc: '', bankName: '' } })));
+             http.get('/v1/branch', () => HttpResponse.json({ ...defaultBranch, signatureKey: 'sig/1.png', bank: null, invoiceTerms: null })));
   let sent;
   server.use(http.put('/v1/branch', async ({ request }) => { sent = await request.json(); return HttpResponse.json({ ...defaultBranch, ...sent }); }));
   renderApp('/settings');
-  expect(await screen.findByLabelText('Account name')).toHaveValue('A');
+  expect(await screen.findByLabelText('Account name')).toHaveValue('');
   expect(screen.getByLabelText('Upload signature')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Save business details' }));
   await expect.poll(() => sent?.signatureKey).toBe('sig/1.png');
+  expect(sent.bank).toEqual({ accountName: '', accountNumber: '', ifsc: '', bankName: '' });
+  expect(sent.invoiceTerms).toBe('1. Goods once sold will not be taken back or exchanged\n2. All disputes are subject to Karnataka jurisdiction only');
 });
 test('numbering: the quotation prefix saves under prefixes.quotation', async () => {
   asAdmin(); withBranch(); let sent;
@@ -145,4 +147,17 @@ test('money: quotation validity days save to settings', async () => {
   await userEvent.clear(input); await userEvent.type(input, '14');
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   await expect.poll(() => sent?.quotationValidityDays).toBe(14);
+});
+test('numbering: saving the quotation prefix sends only the prefixes, not unsaved business edits', async () => {
+  asAdmin(); withBranch(); let sent;
+  server.use(http.put('/v1/branch', async ({ request }) => { sent = await request.json(); return HttpResponse.json({ ...defaultBranch, ...sent }); }));
+  renderApp('/settings');
+  const name = await screen.findByLabelText('Business name');
+  await userEvent.clear(name); await userEvent.type(name, 'Changed name');
+  await userEvent.click(screen.getByRole('tab', { name: 'Numbering' }));
+  const input = await screen.findByLabelText('Quotation prefix');
+  await userEvent.clear(input); await userEvent.type(input, 'QT');
+  await userEvent.click(screen.getByRole('button', { name: 'Save quotation prefix' }));
+  await expect.poll(() => sent).toBeTruthy();
+  expect(sent).toEqual({ prefixes: { ...defaultBranch.prefixes, quotation: 'QT' } });
 });

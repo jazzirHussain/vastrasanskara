@@ -167,7 +167,6 @@ export function BusinessTab({ draft, setDraft }) {
           }}
           error={errors.pan}
         />
-        <span />
         <TextInput label="Account name" value={draft.bank.accountName} onChange={setBank('accountName')} error={errors['bank.accountName']} />
         <TextInput label="Account number" value={draft.bank.accountNumber} onChange={setBank('accountNumber')} error={errors['bank.accountNumber']} />
         <TextInput

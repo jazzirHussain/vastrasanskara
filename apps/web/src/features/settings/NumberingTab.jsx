@@ -1,7 +1,7 @@
 import { Alert, Button, Group, NumberInput, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core';
 import { financialYear } from '@vs/shared/fy.js';
 import { fieldErrors } from '../../lib/fieldErrors.js';
-import { useSaveBranch } from './settingsApi.js';
+import { useBranch, useSaveBranch } from './settingsApi.js';
 
 const DOC_TYPES = [
   ['invoice', 'Invoice'],
@@ -16,6 +16,7 @@ const DOC_TYPES = [
 /** First number of each document series for the current financial year (e.g. continuing from paper). */
 export function NumberingTab({ values, set, errors, branchDraft, setBranchDraft }) {
   const saveBranch = useSaveBranch();
+  const savedBranch = useBranch();
   const branchErrors = fieldErrors(saveBranch.error);
   const fy = financialYear(new Date());
   const series = values.numberSeries;
@@ -71,14 +72,9 @@ export function NumberingTab({ values, set, errors, branchDraft, setBranchDraft 
               variant="light"
               loading={saveBranch.isPending}
               onClick={() => {
-                const { id: _id, ...branch } = branchDraft;
-                saveBranch.mutate({
-                  ...branch,
-                  gstin: branch.gstin === '' ? null : branch.gstin,
-                  phone: branch.phone === '' ? null : branch.phone,
-                  email: branch.email === '' ? null : branch.email,
-                  pan: branch.pan === '' ? null : branch.pan,
-                });
+                // Only the prefixes, from the last saved branch: unsaved Business-tab edits stay unsaved.
+                const prefixes = { ...savedBranch.data?.prefixes, quotation: branchDraft.prefixes.quotation };
+                saveBranch.mutate({ prefixes });
               }}
             >
               Save quotation prefix
