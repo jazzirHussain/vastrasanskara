@@ -21,6 +21,18 @@ export const gstin = z
   .string()
   .regex(/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, 'Invalid GSTIN');
 
+export const pan = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z]{5}\d{4}[A-Z]$/, 'Invalid PAN');
+
+export const ifsc = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'Invalid IFSC');
+
 export const stateCode = z.string().regex(/^(0[1-9]|[12][0-9]|3[0-8]|97)$/, 'Invalid state code');
 
 export const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Invalid time');

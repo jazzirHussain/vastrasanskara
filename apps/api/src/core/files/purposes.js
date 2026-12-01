@@ -48,6 +48,11 @@ registerFilePurpose('branch_logo', {
   canWrite: (user) => user.permissions.has('settings.edit'),
   canRead: async () => true,
 });
+registerFilePurpose('branch_signature', {
+  allowedTypes: ['image/png', 'image/jpeg'],
+  canWrite: (user) => user.permissions.has('settings.edit'),
+  canRead: async () => true,
+});
 registerFilePurpose('garment_reference', {
   allowedTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'application/pdf'],
   canWrite: (user) => user.permissions.has('orders.write') || user.permissions.has('production.update'),

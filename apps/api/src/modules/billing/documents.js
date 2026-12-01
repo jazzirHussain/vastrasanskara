@@ -63,6 +63,15 @@ export function sellerSnapshot(branch) {
     phone: branch.phone ?? null,
     email: branch.email ?? null,
     logoKey: branch.logoKey ?? null,
+    pan: branch.pan ?? null,
+    bank: {
+      accountName: branch.bank?.accountName ?? '',
+      accountNumber: branch.bank?.accountNumber ?? '',
+      ifsc: branch.bank?.ifsc ?? '',
+      bankName: branch.bank?.bankName ?? '',
+    },
+    invoiceTerms: branch.invoiceTerms ?? '',
+    signatureKey: branch.signatureKey ?? null,
   };
 }
 
