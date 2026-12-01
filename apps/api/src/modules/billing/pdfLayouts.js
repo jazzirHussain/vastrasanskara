@@ -42,16 +42,16 @@ export function taxBlock(snapshot) {
   const head = (text, extra = {}) => cell(text, { bold: true, ...extra });
   const taxCell = (r) => ({
     stack: (inter ? [['IGST', r.igst]] : [['CGST', r.cgst], ['SGST', r.sgst]]).map(([name, amount]) => ({
-      columns: [cell(`${name} ${pct(inter ? r.rateBp : r.rateBp / 2)}`, { color: GREY }), cell(inr(amount), { alignment: 'right', width: 70 })],
+      columns: [cell(`${name} ${pct(inter ? r.rateBp : r.rateBp / 2)}`, { color: GREY }), cell(inr(amount), { alignment: 'right', width: 52 })],
     })),
   });
   return {
     table: {
       headerRows: 1,
       dontBreakRows: true,
-      widths: [70, 90, 200],
+      widths: [42, 58, '*'],
       body: [
-        [head('HSN/SAC'), head('Taxable value', { alignment: 'right' }), head('Tax', { alignment: 'right' })],
+        [head('HSN/SAC'), head('Taxable', { alignment: 'right' }), head('Tax', { alignment: 'right' })],
         ...rows.map((r) => [cell(String(r.hsnSac ?? '')), cell(inr(r.taxable), { alignment: 'right' }), taxCell(r)]),
       ],
     },
@@ -64,7 +64,7 @@ export function taxBlock(snapshot) {
       paddingTop: () => 3,
       paddingBottom: () => 3,
     },
-    margin: [0, 10, 0, 0],
+    margin: [0, 0, 0, 12],
   };
 }
 
@@ -81,15 +81,23 @@ function splitDescription(description) {
   return { name: tidy(name), detail: rest.join('\n').trim() };
 }
 
+// A line discount is shown under the item so rate x qty and the printed total reconcile.
+function withDiscount({ name, detail }, l) {
+  if (!l.discount) return { name, detail };
+  const note = `Discount -${inr(l.discount)}${l.discountReason ? ` (${l.discountReason})` : ''}`;
+  return { name, detail: detail ? `${detail}
+${note}` : note };
+}
+
 const roundOffRow = (t) => (t?.roundOff ? [['Round off', inr(t.roundOff)]] : []);
 
-function document(snapshot, { logo, signature, title, band, before = [], middle = [], total }) {
+function document(snapshot, { logo, signature, title, band, before = [], middle = [], total, aside = [] }) {
   return frame(snapshot, [
     header(snapshot, { logo, title }),
     detailsBand(band),
     ...before,
     ...middle,
-    closing(snapshot, { signature, words: snapshot.amountInWords, ...total }),
+    closing(snapshot, { signature, words: snapshot.amountInWords, aside, ...total }),
   ]);
 }
 
@@ -103,7 +111,7 @@ function invoiceDefinition(snapshot, { logo, signature }) {
   const lineTotal = (l) => (l.taxable ?? 0) + (l.invoiceDiscountShare ?? 0);
   const rows = lines.map((l, i) => ({
     no: i + 1,
-    ...splitDescription(l.description),
+    ...withDiscount(splitDescription(l.description), l),
     qty: qtyOf(l),
     rate: inr(l.rate),
     total: inr(lineTotal(l)),
@@ -134,9 +142,9 @@ function invoiceDefinition(snapshot, { logo, signature }) {
     ],
     middle: [
       itemsTable(rows, { subtotalQty: String(sum(lines, (l) => Number(l.quantity) || 0)), subtotal: inr(sum(lines, lineTotal)) }),
-      taxBlock(snapshot),
       ...(snapshot.notes ? [{ text: [{ text: 'Notes  ', bold: true }, snapshot.notes], fontSize: 9, margin: [0, 8, 0, 0] }] : []),
     ],
+    aside: [taxBlock(snapshot)],
     total: advance > 0
       ? { totalLabel: 'Balance due', total: inr(snapshot.balanceDue ?? t.total - advance), extraTotals }
       : { totalLabel: 'Total Amount', total: inr(t.total), extraTotals },
@@ -161,7 +169,8 @@ function creditNoteDefinition(snapshot, { logo, signature }) {
       parties(snapshot),
       { text: [{ text: 'Reason  ', bold: true }, snapshot.reason || '-'], fontSize: 9.5, margin: [0, 0, 0, 8] },
     ],
-    middle: [itemsTable(rows, { subtotal: inr(t.taxable ?? sum(lines, (l) => l.taxable ?? 0)) }), taxBlock(snapshot)],
+    middle: [itemsTable(rows, { subtotal: inr(t.taxable ?? sum(lines, (l) => l.taxable ?? 0)) })],
+    aside: [taxBlock(snapshot)],
     total: { totalLabel: 'Credit Total', total: inr(t.total), extraTotals: roundOffRow(t) },
   });
 }
@@ -185,7 +194,8 @@ function receiptVoucherDefinition(snapshot, { logo, signature }) {
       parties(snapshot),
       { text: `Advance for order ${snapshot.against?.orderNo ?? ''}, received with receipt ${snapshot.receiptNo ?? ''}`, fontSize: 9, margin: [0, 0, 0, 8] },
     ],
-    middle: [itemsTable(rows, { subtotal: inr(t.gross) }), taxBlock(snapshot)],
+    middle: [itemsTable(rows, { subtotal: inr(t.gross) })],
+    aside: [taxBlock(snapshot)],
     total: { totalLabel: 'Advance Received', total: inr(t.gross), extraTotals: roundOffRow(t) },
   });
 }

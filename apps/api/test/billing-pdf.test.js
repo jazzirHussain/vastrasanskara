@@ -264,3 +264,23 @@ test('renderPendingPdfs passes the seller signature to the layout', async () => 
   expect(await renderPendingPdfs({ storage })).toEqual({ rendered: 1, failed: 0 });
   expect(spy.mock.calls[0][1].signature).toBe(PNG);
 });
+
+test('a typical bill with a discount, an advance, terms, bank, logo and signature fits one A4 page', async () => {
+  const seller = { ...oldSeller, pan: 'BYBPR1438K', address: { line1: '#337, 18th Cross Road', city: 'Bengaluru', pincode: '560080' },
+    bank: { accountName: 'Vastrasanskara', accountNumber: '015663400001413', ifsc: 'YESB0000156', bankName: 'Yes Bank, Malleswaram, Bangalore' },
+    invoiceTerms: '1. Goods once sold will not be taken back or exchanged\n2. All disputes are subject to Karnataka jurisdiction only' };
+  const line = (d, q, r) => ({ ...oldLine, description: d, quantity: q, rate: r, taxable: q * r, invoiceDiscountShare: 0, cgst: q * r * 0.025, sgst: q * r * 0.025, total: q * r * 1.05 });
+  const lines = [line('Kurti Set\nAnanda Blue / Mustard Yellow\nRani Pink / Baby Pink', 7, 250000), line('Fabrics\nBottom 350*7.5 = 2625\nBeige dye', 1, 520000), line('Handworks\nRustic Peach -2000', 1, 450000)];
+  const snap = { ...OLD.invoice, seller, lines, invoiceDiscount: { amount: 10000, reason: 'Loyal' }, advanceApplied: 200000, balanceDue: 1000000, notes: '' };
+  const pdf = await renderPdf(documentDefinition(snap, { logo: PNG, signature: PNG }));
+  const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page(?![s\w])/g) ?? []).length;
+  expect(pages).toBe(1);
+});
+
+test('a line discount is printed under the item, with its reason', () => {
+  const snap = { ...OLD.invoice, lines: [{ ...oldLine, rate: 500000, taxable: 450000, discount: 50000, discountReason: 'Festival' }] };
+  const t = text(documentDefinition(snap));
+  expect(t).toContain('Discount -₹500.00');
+  expect(t).toContain('Festival');
+  expect(text(documentDefinition(OLD.invoice))).not.toContain('Discount -');
+});

@@ -167,8 +167,8 @@ export function parties(snapshot, { billLabel = 'Bill To', shipLabel = 'Ship To'
       vLineColor: () => GOLD,
       paddingLeft: (i) => (i === 0 ? BLEED : 14),
       paddingRight: (i) => (i === 1 ? BLEED : 14),
-      paddingTop: () => 12,
-      paddingBottom: () => 12,
+      paddingTop: () => 8,
+      paddingBottom: () => 8,
     },
     margin: [-BLEED, 0, -BLEED, 0],
   };
@@ -207,8 +207,8 @@ export function itemsTable(rows = [], { subtotalQty = '', subtotal = '' } = {}) 
       vLineWidth: () => 0,
       paddingLeft: (i) => (i === 0 ? BLEED : 6),
       paddingRight: (i, node) => (i === node.table.widths.length - 1 ? BLEED : 6),
-      paddingTop: (i, node) => (i === 0 || i === node.table.body.length - 1 ? 9 : i === 1 ? 10 : 6),
-      paddingBottom: (i, node) => (i === 0 || i === node.table.body.length - 1 ? 9 : 8),
+      paddingTop: (i, node) => (i === 0 || i === node.table.body.length - 1 ? 9 : i === 1 ? 8 : 5),
+      paddingBottom: (i, node) => (i === 0 || i === node.table.body.length - 1 ? 9 : 6),
     },
     fontSize: 9.5,
     margin: [-BLEED, 0, -BLEED, 0],
@@ -233,7 +233,7 @@ function bankBlock(seller) {
   ].filter(([, v]) => str(v));
   if (!rows.length) return [];
   return [
-    { text: 'Bank Details', fontSize: 10, margin: [0, 14, 0, 3] },
+    { text: 'Bank Details', fontSize: 10, margin: [0, 8, 0, 3] },
     {
       table: { widths: [70, '*'], body: rows.map(([k, v]) => [{ text: k, bold: true }, { text: str(v), color: GREY }]) },
       layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 0, paddingRight: () => 4, paddingTop: () => 1.5, paddingBottom: () => 1.5 },
@@ -243,7 +243,7 @@ function bankBlock(seller) {
 }
 
 const SIGN_W = 230;
-const SIGN_H = 96;
+const SIGN_H = 84;
 
 function signatureBox(seller, signature) {
   return {
@@ -254,7 +254,7 @@ function signatureBox(seller, signature) {
         stack: [
           signature
             ? { image: signature, fit: [120, 46], alignment: 'center', margin: [0, 10, 0, 4] }
-            : { text: '', margin: [0, 60, 0, 0] },
+            : { text: '', margin: [0, 48, 0, 0] },
           { text: 'Signature', bold: true, alignment: 'center', fontSize: 9 },
           { text: str(seller.legalName), alignment: 'center', fontSize: 9 },
         ],
@@ -264,8 +264,8 @@ function signatureBox(seller, signature) {
   };
 }
 
-/** Terms and bank details on the left; totals, the amount in words and the signature box on the right. */
-export function closing(snapshot, { totalLabel = 'Total Amount', total = '', words = '', signature, extraTotals = [] } = {}) {
+/** Terms and bank details on the left (under any `aside` nodes, such as a tax block); totals, the amount in words and the signature box on the right. */
+export function closing(snapshot, { totalLabel = 'Total Amount', total = '', words = '', signature, extraTotals = [], aside = [] } = {}) {
   const s = snapshot?.seller ?? {};
   const extras = extraTotals.length
     ? [{
@@ -287,17 +287,17 @@ export function closing(snapshot, { totalLabel = 'Total Amount', total = '', wor
         paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 7, paddingBottom: () => 7,
       },
     },
-    { text: 'Total Amount (in words)', bold: true, fontSize: 9.5, margin: [0, 14, 0, 2] },
-    { text: str(words), fontSize: 9, color: GREY, margin: [0, 0, 0, 12] },
+    { text: 'Total Amount (in words)', bold: true, fontSize: 9.5, margin: [0, 10, 0, 2] },
+    { text: str(words), fontSize: 9, color: GREY, margin: [0, 0, 0, 8] },
     signatureBox(s, signature),
   ];
   return {
     columns: [
-      { width: '*', stack: [...termsBlock(s), ...bankBlock(s)] },
+      { width: '*', stack: [...aside, ...termsBlock(s), ...bankBlock(s)] },
       { width: SIGN_W, stack: right },
     ],
     columnGap: 30,
-    margin: [0, 16, 0, 0],
+    margin: [0, 10, 0, 0],
     unbreakable: true,
   };
 }
