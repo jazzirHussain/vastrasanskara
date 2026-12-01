@@ -38,6 +38,8 @@ afterEach(() => {
   cleanup();
   server.resetHandlers();
   window.history.replaceState(null, '', '/'); // filters live in the address; one test's must not leak into the next
+  // Saved on this device (the Home preset). Node 22 (CI) keeps it between tests; guard for setups without storage.
+  try { window.localStorage.clear(); } catch { /* no storage in this environment */ }
 });
 afterAll(() => server.close());
 
