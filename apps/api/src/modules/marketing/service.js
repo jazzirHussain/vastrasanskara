@@ -1,6 +1,27 @@
+import { Readable } from 'node:stream';
+import { AppError, validationError } from '../../core/errors.js';
 import { clock } from '../../clock.js';
 import { MarketingWeek } from './model.js';
 import { readMarketingFile } from './sheet.js';
+
+const FILE_PREFIX = 'marketing_sheet';
+
+/** The branch's stored `marketing_sheet` file: its bytes and the name to record. */
+async function storedFile(branchId, { fileKey, fileName }, storage) {
+  if (!fileKey.startsWith(`${branchId}/${FILE_PREFIX}/`)) {
+    throw validationError([{ path: 'fileKey', message: 'Upload the file first' }]);
+  }
+  const head = await storage.headObject(fileKey);
+  if (!head) throw new AppError(400, 'ATTACHMENT_NOT_UPLOADED', 'The file has not finished uploading. Try again.');
+  const body = await storage.getObject(fileKey);
+  let buffer = body;
+  if (!Buffer.isBuffer(body)) {
+    const chunks = [];
+    for await (const chunk of Readable.from(body)) chunks.push(Buffer.from(chunk));
+    buffer = Buffer.concat(chunks);
+  }
+  return { buffer, fileName: head.fileName || head.name || fileName || 'upload' };
+}
 
 const keyOf = (d) => `${d.handle}|${d.weekStart}`;
 
@@ -8,7 +29,12 @@ const keyOf = (d) => `${d.handle}|${d.weekStart}`;
  * Checks a file: each row is `ready`, `replace` (that handle and week is already stored) or
  * `error` (bad cell, or the same handle and week earlier in the file).
  */
-export async function previewUpload(branchId, buffer) {
+export async function previewUpload(branchId, input, { storage }) {
+  const { buffer } = await storedFile(branchId, input, storage);
+  return checkRows(branchId, buffer);
+}
+
+async function checkRows(branchId, buffer) {
   const parsed = await readMarketingFile(buffer);
   const wanted = parsed.filter((r) => r.data);
   const existing = wanted.length
@@ -31,8 +57,9 @@ export async function previewUpload(branchId, buffer) {
 }
 
 /** Saves the ready and replace rows of a file; error rows are skipped. */
-export async function saveUpload(branchId, buffer, fileName, actor) {
-  const result = await previewUpload(branchId, buffer);
+export async function saveUpload(branchId, input, actor, { storage }) {
+  const { buffer, fileName } = await storedFile(branchId, input, storage);
+  const result = await checkRows(branchId, buffer);
   const at = clock.now();
   const ops = result.rows
     .filter((r) => r.status !== 'error')

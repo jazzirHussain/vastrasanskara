@@ -47,9 +47,6 @@ export function requireAppHeader(req, res, next) {
   if (req.get('X-Requested-With') !== 'vs-app') {
     return next(new AppError(403, 'CSRF_HEADER_MISSING', 'Request is missing the app header'));
   }
-  // The marketing sheet upload is the one multipart route; the app header above still guards it.
-  if (hasBody(req) && !req.is('application/json') && !(req.is('multipart/form-data') && req.path.startsWith('/v1/marketing/uploads'))) {
-    return next(unsupportedContentType());
-  }
+  if (hasBody(req) && !req.is('application/json')) return next(unsupportedContentType());
   return next();
 }

@@ -1,4 +1,5 @@
 // The marketing team's weekly sheet: its columns, platforms and how one row is read.
+import { z } from 'zod';
 import { addDaysYmd } from '../fy.js';
 
 export const MARKETING_PLATFORMS = Object.freeze(['Instagram', 'Facebook', 'YouTube', 'Pinterest', 'WhatsApp', 'Other']);
@@ -92,3 +93,9 @@ export function parseMarketingRow(cells) {
   }
   return errors.length ? { data: null, errors } : { data, errors: [] };
 }
+
+/** Body of a preview or save: the stored file's key (from the files API) and its name. */
+export const marketingUploadSchema = z.strictObject({
+  fileKey: z.string().min(1).max(300),
+  fileName: z.string().trim().min(1).max(120).optional(),
+});

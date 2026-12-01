@@ -1,7 +1,7 @@
 import { test, expect } from 'vitest';
 import { useTestDb } from './helpers/db.js';
-import { buildTestApp, loginAs } from './helpers/app.js';
-import { xlsx, readXlsx } from './helpers/imports.js';
+import { buildTestApp, loginAs, fetchLike } from './helpers/app.js';
+import { xlsx, readXlsx, XLSX_TYPE } from './helpers/imports.js';
 import { MarketingWeek } from '../src/modules/marketing/model.js';
 
 useTestDb();
@@ -14,8 +14,16 @@ const row = (o = {}) => {
   return [r.week, r.platform, r.handle, r.posts, r.reels, r.stories, r.gained, r.total, r.views, r.reach, r.inter, r.leads, r.notes];
 };
 const sheet = (...rows) => xlsx([HEADERS, ...rows]);
-const send = (who, path, buffer, key) => {
-  let req = who.agent.post(path).attach('file', buffer, { filename: 'week.xlsx', contentType: 'application/octet-stream' });
+async function putFile(who, buffer, purpose = 'marketing_sheet') {
+  const r = await who.agent.post('/v1/files/upload-url').send({ purpose, contentType: XLSX_TYPE, size: buffer.length });
+  if (r.status !== 200) return r;
+  const put = await fetchLike(app, 'PUT', r.body.url, buffer, r.body.headers);
+  expect(put.status).toBe(200);
+  return r.body.key;
+}
+const send = async (who, path, buffer, key) => {
+  const fileKey = await putFile(who, buffer);
+  let req = who.agent.post(path).send({ fileKey, fileName: 'week.xlsx' });
   if (key) req = req.set('Idempotency-Key', key);
   return req;
 };
@@ -41,8 +49,11 @@ test('a designer cannot use marketing; operations and admin can', async () => {
   const admin = await loginAs(app, { roles: ['admin'] });
   const buf = await sheet(row());
   expect((await designer.agent.get('/v1/marketing/template.xlsx')).status).toBe(403);
-  expect((await preview(designer, buf)).status).toBe(403);
-  expect((await save(designer, buf)).status).toBe(403);
+  const denied = await designer.agent.post('/v1/files/upload-url').send({ purpose: 'marketing_sheet', contentType: XLSX_TYPE, size: buf.length });
+  expect(denied.status).toBe(403);
+  const body = { fileKey: `${designer.user.branchId}/marketing_sheet/x.xlsx`, fileName: 'w.xlsx' };
+  expect((await designer.agent.post('/v1/marketing/uploads/preview').send(body)).status).toBe(403);
+  expect((await designer.agent.post('/v1/marketing/uploads').set('Idempotency-Key', 'k1').send(body)).status).toBe(403);
   expect((await preview(admin, buf)).status).toBe(200);
 });
 
@@ -102,6 +113,20 @@ test('save needs an Idempotency-Key', async () => {
   const ops = await loginAs(app, { roles: ['operations'] });
   const r = await send(ops, '/v1/marketing/uploads', await sheet(row()));
   expect(r.status).toBe(400);
+});
+
+test('a key from another branch or purpose is refused', async () => {
+  const ops = await loginAs(app, { roles: ['operations'] });
+  const admin = await loginAs(app, { roles: ['admin'] });
+  const buf = await sheet(row());
+  const importKey = await putFile(admin, buf, 'import_file');
+  for (const fileKey of [importKey, `${new (await import('mongoose')).default.Types.ObjectId()}/marketing_sheet/x.xlsx`]) {
+    const r = await ops.agent.post('/v1/marketing/uploads/preview').send({ fileKey });
+    expect(r.status).toBe(400);
+    expect(r.body.error.details).toEqual([expect.objectContaining({ path: 'fileKey', message: 'Upload the file first' })]);
+  }
+  const ghost = await ops.agent.post('/v1/marketing/uploads/preview').send({ fileKey: `${ops.user.branchId}/marketing_sheet/none.xlsx` });
+  expect(ghost.status).toBe(400);
 });
 
 test('a wrong heading or unreadable file is refused', async () => {
