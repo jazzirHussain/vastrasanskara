@@ -90,3 +90,28 @@ export async function updateUser(branchId, userId, patch, actor) {
   if (signOut) await revokeUserSessions(user._id);
   return user;
 }
+
+/** Names by user id (any branch's users; ids from the caller's own records). */
+export async function getUserNames(ids) {
+  const unique = [...new Set(ids.filter(Boolean).map(String))].filter((id) => mongoose.isValidObjectId(id));
+  const users = await User.find({ _id: { $in: unique } }, { name: 1 }).lean();
+  return new Map(users.map((u) => [String(u._id), u.name]));
+}
+
+/** Active designers of the branch, by name. */
+export async function listDesigners(branchId) {
+  const users = await User.find({ branchId, active: true, roles: 'designer' }, { name: 1 }).sort({ name: 1, _id: 1 }).lean();
+  return users.map((u) => ({ id: String(u._id), name: u.name }));
+}
+
+/** Active designers with their email, for matching designers named in an imported file. */
+export async function listDesignerContacts(branchId) {
+  const users = await User.find({ branchId, active: true, roles: 'designer' }, { name: 1, email: 1 }).sort({ name: 1, _id: 1 }).lean();
+  return users.map((u) => ({ id: String(u._id), name: u.name, email: u.email }));
+}
+
+/** Whether the id is an active designer of the branch. */
+export async function isActiveDesigner(branchId, userId) {
+  if (!mongoose.isValidObjectId(userId)) return false;
+  return Boolean(await User.exists({ _id: userId, branchId, active: true, roles: 'designer' }));
+}

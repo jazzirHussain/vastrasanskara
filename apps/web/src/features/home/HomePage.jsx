@@ -1,8 +1,12 @@
-import { Title } from '@mantine/core';
-import { useAuth } from '../../auth/AuthContext.js';
+import { DashboardPage } from '../dashboard/DashboardPage.jsx';
+import { GoLiveBanner } from '../goLive/GoLiveBanner.jsx';
 
-// Placeholder until the dashboard milestone.
+/** Home is the dashboard (M8): what needs attention, key numbers and the business tiles. */
 export function HomePage() {
-  const { user } = useAuth();
-  return <Title order={2}>Welcome, {user.name}</Title>;
+  return (
+    <>
+      <GoLiveBanner />
+      <DashboardPage />
+    </>
+  );
 }

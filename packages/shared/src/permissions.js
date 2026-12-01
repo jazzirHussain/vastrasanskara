@@ -7,6 +7,7 @@ export const PERMISSIONS = Object.freeze({
   ORDERS_READ_OWN: 'orders.read.own',
   ORDERS_WRITE: 'orders.write',
   PRODUCTION_UPDATE: 'production.update',
+  WORKSHOP_MANAGE: 'workshop.manage',
   MEASUREMENTS_WRITE: 'measurements.write',
   CUSTOMERS_READ: 'customers.read',
   CUSTOMERS_WRITE: 'customers.write',
@@ -19,12 +20,22 @@ export const PERMISSIONS = Object.freeze({
   PERIODS_LOCK: 'periods.lock',
   AUDIT_VERIFY: 'audit.verify',
   REPORTS_EXPORT: 'reports.export',
+  EXPENSES_VIEW: 'expenses.view',
   EXPENSES_WRITE: 'expenses.write',
+  STOCK_VIEW: 'stock.view',
   STOCK_WRITE: 'stock.write',
   STOCK_CONSUME_OWN: 'stock.consume.own',
   SETTINGS_EDIT: 'settings.edit',
   USERS_MANAGE: 'users.manage',
   SYSTEM_MONITOR: 'system.monitor',
+  CATALOG_MANAGE: 'catalog.manage',
+  COSTING_VIEW: 'costing.view',
+  ENQUIRIES_WRITE: 'enquiries.write',
+  APPOINTMENTS_WRITE: 'appointments.write',
+  APPOINTMENTS_OWN: 'appointments.own',
+  IMPORTS_RUN: 'imports.run',
+  MARKETING_VIEW: 'marketing.view',
+  MARKETING_WRITE: 'marketing.write',
 });
 
 const ALL = Object.values(PERMISSIONS);
@@ -40,6 +51,9 @@ const NOT_OPERATIONS = new Set([
   P.USERS_MANAGE,
   P.SYSTEM_MONITOR,
   P.STOCK_CONSUME_OWN,
+  P.CATALOG_MANAGE,
+  P.COSTING_VIEW,
+  P.IMPORTS_RUN,
 ]);
 
 export const ROLE_PERMISSIONS = Object.freeze({
@@ -51,6 +65,9 @@ export const ROLE_PERMISSIONS = Object.freeze({
     P.MEASUREMENTS_WRITE,
     P.CUSTOMERS_READ,
     P.STOCK_CONSUME_OWN,
+    P.ENQUIRIES_WRITE,
+    P.APPOINTMENTS_WRITE,
+    P.APPOINTMENTS_OWN,
   ]),
 });
 

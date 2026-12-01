@@ -1,10 +1,11 @@
 import '@testing-library/jest-dom/vitest';
 import { afterAll, afterEach, beforeAll } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, configure, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { MantineProvider } from '@mantine/core';
+import { Notifications } from '@mantine/notifications';
 import App from '../App.jsx';
 import { createQueryClient } from '../lib/queryClient.js';
 import { ROUTER_FUTURE } from '../lib/router.js';
@@ -29,6 +30,9 @@ window.ResizeObserver ??= class {
 };
 Element.prototype.scrollIntoView ??= () => {};
 
+// The first render in a file builds the whole app and can take over a second on a busy machine.
+configure({ asyncUtilTimeout: 4000 });
+
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {
   cleanup();
@@ -46,6 +50,7 @@ export function renderApp(path = '/') {
       createElement(
         MantineProvider,
         { theme },
+        createElement(Notifications),
         createElement(MemoryRouter, { initialEntries: [path], future: ROUTER_FUTURE }, createElement(App)),
       ),
     ),

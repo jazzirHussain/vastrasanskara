@@ -1,6 +1,9 @@
 import mongoose from 'mongoose';
 import { commonFields } from '../../core/commonFields.js';
 
+export const DEFAULT_INVOICE_TERMS =
+  '1. Goods once sold will not be taken back or exchanged\n2. All disputes are subject to Karnataka jurisdiction only';
+
 const branchSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
   legalName: { type: String, required: true, trim: true },
@@ -15,6 +18,15 @@ const branchSchema = new mongoose.Schema({
   phone: { type: String, default: null },
   email: { type: String, default: null, lowercase: true, trim: true },
   logoKey: { type: String, default: null },
+  pan: { type: String, default: null },
+  bank: {
+    accountName: { type: String, default: '' },
+    accountNumber: { type: String, default: '' },
+    ifsc: { type: String, default: '' },
+    bankName: { type: String, default: '' },
+  },
+  invoiceTerms: { type: String, default: DEFAULT_INVOICE_TERMS },
+  signatureKey: { type: String, default: null },
   prefixes: {
     invoice: { type: String, default: 'INV' },
     creditNote: { type: String, default: 'CN' },
@@ -23,6 +35,7 @@ const branchSchema = new mongoose.Schema({
     refund: { type: String, default: 'RF' },
     expense: { type: String, default: 'EXP' },
     order: { type: String, default: 'VS/ORD' },
+    quotation: { type: String, default: 'V/QO' },
   },
 });
 branchSchema.plugin(commonFields);

@@ -1,7 +1,10 @@
 import { z } from 'zod';
-import { email, gstin, phone, stateCode } from './common.js';
+import { email, gstin, ifsc, pan, phone, stateCode } from './common.js';
 
 const prefix = z.string().trim().min(1).max(10);
+const docPrefix = z.string().trim().regex(/^[A-Z0-9-]{1,6}$/, 'Use up to 6 capital letters, digits or -');
+
+const quotationPrefix = z.string().trim().regex(/^[A-Z0-9/-]{1,6}$/, 'Use up to 6 capital letters, digits, / or -');
 
 /** PUT /v1/branch body. stateCode/GSTIN consistency is checked on the merged branch. */
 export const branchPatchSchema = z
@@ -19,14 +22,24 @@ export const branchPatchSchema = z
     phone: phone.nullable(),
     email: email.nullable(),
     logoKey: z.string().max(300).nullable(),
+    pan: pan.nullable(),
+    bank: z.strictObject({
+      accountName: z.string().trim().max(100).default(''),
+      accountNumber: z.string().regex(/^\d{6,18}$/, 'Account number is 6 to 18 digits').or(z.literal('')).default(''),
+      ifsc: ifsc.or(z.literal('')).default(''),
+      bankName: z.string().trim().max(100).default(''),
+    }),
+    invoiceTerms: z.string().max(1000),
+    signatureKey: z.string().max(300).nullable(),
     prefixes: z.strictObject({
-      invoice: prefix,
-      creditNote: prefix,
-      receiptVoucher: prefix,
-      receipt: prefix,
-      refund: prefix,
+      invoice: docPrefix,
+      creditNote: docPrefix,
+      receiptVoucher: docPrefix,
+      receipt: docPrefix,
+      refund: docPrefix,
       expense: prefix,
       order: prefix,
+      quotation: quotationPrefix.optional(),
     }),
   })
   .partial();
