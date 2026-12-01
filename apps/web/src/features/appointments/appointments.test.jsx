@@ -183,20 +183,17 @@ test("done and didn't come appear from the appointment's day", async () => {
   expect(seen.posts[0]).toEqual({ path: '/v1/appointments/a1/mark', body: { version: 0, status: 'completed' } });
 });
 
-test('designers see only their own day and cannot book', async () => {
+test('designers see the whole day and can move, cancel and book', async () => {
   asDesigner();
-  const seen = appointmentsAre({
-    day: (p) => dayFixture(p.get('date'), [{ id: 'des1', name: 'Meera', appointments: [appointmentFixture({ date: p.get('date') })] }]),
-  });
+  designersAre();
+  const seen = appointmentsAre({ day: (p) => meeraDay([appointmentFixture({ date: p.get('date') })], p.get('date')) });
   renderApp(`/appointments?date=${T}`);
   const card = await screen.findByRole('article', { name: /Asha Rao/ });
-  expect(within(card).queryByRole('button', { name: 'Move' })).toBeNull();
-  expect(within(card).queryByRole('button', { name: 'Cancel appointment' })).toBeNull();
-  expect(screen.queryByRole('button', { name: /^Free/ })).toBeNull();
-  expect(screen.queryByRole('link', { name: 'Book appointment' })).toBeNull();
+  expect(within(card).getByRole('button', { name: 'Move' })).toBeInTheDocument();
+  expect(within(card).getByRole('button', { name: 'Cancel appointment' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Book appointment' })).toBeInTheDocument();
+  expect(screen.getByText('Nila')).toBeInTheDocument();
   expect(seen.days[0].get('designerId')).toBeNull();
-  renderApp('/appointments/new');
-  expect(await screen.findByText('You do not have access to this.')).toBeInTheDocument();
 });
 
 test('a customer page lists their appointments, upcoming first', async () => {

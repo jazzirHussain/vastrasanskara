@@ -67,10 +67,10 @@ export function passwordResetRouter(config) {
   return router;
 }
 
-/** Designers to assign orders to (operations staff cannot list users). */
+/** Designers to assign orders to or book appointments with (operations staff cannot list users). */
 export function designersRouter() {
   const router = Router();
-  router.get('/', requireAnyPermission('orders.write', 'orders.read.all'), async (req, res) => {
+  router.get('/', requireAnyPermission('orders.write', 'orders.read.all', 'appointments.write'), async (req, res) => {
     res.json({ items: await listDesigners(req.user.branchId) });
   });
   return router;

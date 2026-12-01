@@ -151,12 +151,13 @@ test('the quick buttons show by permission', async () => {
   expect(screen.getByRole('link', { name: 'Add expense' })).toHaveAttribute('href', '/expenses/new');
 });
 
-test('designers get no quick buttons', async () => {
+test('designers can start an enquiry or book an appointment, not add an expense', async () => {
   asDesigner();
   dashboardIs(designerDashboard());
   renderApp('/');
   await screen.findByRole('region', { name: 'Production' });
-  for (const name of ['New enquiry', 'Book appointment', 'Add expense']) expect(screen.queryByRole('link', { name })).toBeNull();
+  for (const name of ['New enquiry', 'Book appointment']) expect(screen.getByRole('link', { name })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Add expense' })).toBeNull();
 });
 
 test('follow-up calls due and today\'s appointments are on Home', async () => {

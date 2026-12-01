@@ -116,7 +116,7 @@ export const designerUser = {
   name: 'Meera',
   email: 'meera@x.com',
   roles: ['designer'],
-  permissions: ['orders.read.own', 'production.update', 'measurements.write', 'customers.read', 'stock.consume.own', 'appointments.own'],
+  permissions: ['orders.read.own', 'production.update', 'measurements.write', 'customers.read', 'stock.consume.own', 'enquiries.write', 'appointments.write', 'appointments.own'],
   branchId: 'b1',
 };
 

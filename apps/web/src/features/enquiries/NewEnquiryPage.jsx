@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useAuth } from '../../auth/AuthContext.js';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Alert, Button, Chip, Group, Loader, Stack, Text, TextInput } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
@@ -29,6 +30,7 @@ function EnquiryForm({ garmentTypes }) {
   const phone = useMediaQuery(PHONE_QUERY, false, { getInitialValueInEffect: false });
   const today = todayYmd();
   // Made when the page opens and sent on every retry: a double tap never saves two enquiries.
+  const { can } = useAuth();
   const [key] = useState(() => crypto.randomUUID());
   const [form, setForm] = useState(() => emptyEnquiryForm(today));
   const [errors, setErrors] = useState({});
@@ -86,16 +88,18 @@ function EnquiryForm({ garmentTypes }) {
         details={form.interest}
         onDetails={(interest) => edit({ interest })}
       />
-      <TextInput
-        label="Budget (rough)"
-        size="md"
-        inputMode="decimal"
-        leftSection="₹"
-        placeholder="Optional"
-        error={errors.budget}
-        value={form.budget}
-        onChange={(e) => edit({ budget: e.currentTarget.value.replace(/[^0-9.,]/g, '') })}
-      />
+      {can('money.view') && (
+        <TextInput
+          label="Budget (rough)"
+          size="md"
+          inputMode="decimal"
+          leftSection="₹"
+          placeholder="Optional"
+          error={errors.budget}
+          value={form.budget}
+          onChange={(e) => edit({ budget: e.currentTarget.value.replace(/[^0-9.,]/g, '') })}
+        />
+      )}
       <div role="group" aria-label="How did they hear of us?">
         <Text size="md" fw={500} mb={6}>
           How did they hear of us?

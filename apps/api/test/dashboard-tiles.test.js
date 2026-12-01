@@ -78,11 +78,11 @@ test('today\'s fittings and follow-ups due appear for front desk', async () => {
   const ops = await home(w.ops);
   expect(metric(ops, 'attention', 'fittings_today')).toEqual({ count: 1 });
   expect(metric(ops, 'attention', 'follow_ups_due')).toEqual({ count: 1, overdue: 0 });
-  // Designers: their own fittings; no enquiries.
+  // Designers take appointments and enquiries, so they see the whole calendar and the follow-ups.
   const d1 = await home(w.d1);
   expect(metric(d1, 'attention', 'fittings_today')).toEqual({ count: 1 });
-  expect(metric(d1, 'attention', 'follow_ups_due')).toBeUndefined();
-  expect(metric(await home(w.d2), 'attention', 'fittings_today')).toEqual({ count: 0 });
+  expect(metric(d1, 'attention', 'follow_ups_due')).toEqual({ count: 1, overdue: 0 });
+  expect(metric(await home(w.d2), 'attention', 'fittings_today')).toEqual({ count: 1 });
 
   const ctx = await buildContext(userOf(w.ops), { preset: 'month' }, { today: w.TODAY });
   expect(await allRows('fittings_today', ctx)).toEqual([expect.objectContaining({ title: 'Asha Rao', link: expect.stringMatching(/^\/appointments/) })]);
@@ -382,7 +382,8 @@ test('enquiries by source with conversion', async () => {
   expect(figure.breakdown.find((b) => b.key === 'instagram')).toEqual({ key: 'instagram', label: 'Instagram', count: 2, converted: 1 });
   const ctx = await buildContext(userOf(w.ops), { preset: 'today' }, { today: w.TODAY });
   expect((await allRows('enquiry_sources', ctx, { key: 'instagram' })).map((r) => r.title).sort()).toEqual(['Insta One', 'Insta Two']);
-  expect((await home(w.d1)).tiles.enquiries).toBeUndefined();
+  expect(metric(await home(w.d1, { preset: 'today' }), 'enquiries', 'enquiry_sources')).toMatchObject({ count: total });
+  expect((await home(w.ops)).tiles.enquiries).toBeDefined();
 });
 
 test('today\'s calendar groups appointments by designer', async () => {
@@ -399,9 +400,8 @@ test('today\'s calendar groups appointments by designer', async () => {
       { key: String(w.d2.user._id), label: 'Nila', count: 1 },
     ],
   });
-  expect(metric(await home(w.d1), 'calendar', 'appointments_today')).toEqual({
-    count: 1, breakdown: [{ key: String(w.d1.user._id), label: 'Meera', count: 1 }],
-  });
+  // Designers see the whole calendar, as they book for everyone.
+  expect(metric(await home(w.d1), 'calendar', 'appointments_today').count).toBe(2);
   const ctx = await buildContext(userOf(w.admin), { preset: 'month' }, { today: w.TODAY });
   expect((await allRows('appointments_today', ctx, { key: String(w.d2.user._id) })).map((r) => r.title)).toEqual(['Sri Silks']);
 });

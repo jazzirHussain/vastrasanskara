@@ -4,6 +4,7 @@ import { Alert, Anchor, Button, Group, Loader, SimpleGrid, Stack, Text, Title } 
 import { IconPhoneCall } from '@tabler/icons-react';
 import { formatINR } from '@vs/shared/money.js';
 import { DateLabel, shortDate } from '../../components/DateLabel.jsx';
+import { useAuth } from '../../auth/AuthContext.js';
 import { PageHeader } from '../../components/PageHeader.jsx';
 import { displayPhone } from '../customers/CustomersPage.jsx';
 import { useSettings } from '../settings/settingsApi.js';
@@ -37,6 +38,7 @@ const atText = (at) => {
 /** One enquiry: who, what they want, when to call, what was said; the next step as a button. */
 export function EnquiryPage() {
   const { id } = useParams();
+  const { can } = useAuth();
   const navigate = useNavigate();
   const enquiry = useEnquiry(id);
   const settings = useSettings();
@@ -66,13 +68,18 @@ export function EnquiryPage() {
               Book appointment
             </Button>
             {e.convertedCustomer ? (
-              <Button size="lg" color="neem" onClick={() => navigate(`/orders/new?enquiry=${e.id}`)}>
-                Continue to order
-              </Button>
+              can('orders.write') && (
+                <Button size="lg" color="neem" onClick={() => navigate(`/orders/new?enquiry=${e.id}`)}>
+                  Continue to order
+                </Button>
+              )
             ) : (
-              <Button size="lg" color="neem" onClick={() => setDialog('convert')}>
-                Convert to order
-              </Button>
+              can('orders.write') &&
+              can('customers.write') && (
+                <Button size="lg" color="neem" onClick={() => setDialog('convert')}>
+                  Convert to order
+                </Button>
+              )
             )}
             <Button size="lg" variant="subtle" color="kumkum" onClick={() => setDialog('lost')}>
               Not interested
@@ -113,7 +120,7 @@ export function EnquiryPage() {
       <section className="vs-panel" style={{ padding: 20 }} aria-label="Details">
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md" verticalSpacing="md">
           <Detail label="Interested in">{interestText(e, settings.data?.garmentTypes)}</Detail>
-          <Detail label="Budget (rough)">{e.budget ? formatINR(e.budget) : null}</Detail>
+          {can('money.view') && <Detail label="Budget (rough)">{e.budget ? formatINR(e.budget) : null}</Detail>}
           <Detail label="How they heard of us">{sourceLabel(e.source)}</Detail>
           <Detail label="Occasion">{e.occasionDate ? shortDate(e.occasionDate) : null}</Detail>
           <Detail label="Call back on">{e.followUpDate ? <DateLabel ymd={e.followUpDate} /> : e.isOpen ? 'No more calls' : null}</Detail>

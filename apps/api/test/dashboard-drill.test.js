@@ -137,7 +137,7 @@ test('paging never repeats a row', async () => {
 
 test('an unpermitted metric is not found', async () => {
   const w = await richWorld();
-  for (const id of ['billed', 'profit', 'follow_ups_due', 'expense_categories']) {
+  for (const id of ['billed', 'profit', 'expense_categories']) {
     const r = await w.d1.agent.get(`/v1/dashboard/metrics/${id}/rows`);
     expect([r.status, r.body.error?.code], id).toEqual([404, 'NOT_FOUND']);
   }

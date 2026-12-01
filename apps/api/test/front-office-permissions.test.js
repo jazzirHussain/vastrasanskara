@@ -1,7 +1,7 @@
 import { test, expect, vi, afterEach, beforeEach } from 'vitest';
 import { can } from '@vs/shared';
 import { useTestDb } from './helpers/db.js';
-import { buildTestApp } from './helpers/app.js';
+import { buildTestApp, loginAs } from './helpers/app.js';
 import { frontOfficeHelpers } from './helpers/frontOffice.js';
 import { Outbox } from '../src/core/notify/models.js';
 import express from 'express';
@@ -79,40 +79,75 @@ test('the permission table covers every enquiry and appointment route', () => {
   for (const [, , permission] of ROUTES) {
     expect(can(['admin'], permission)).toBe(true);
     expect(can(['operations'], permission)).toBe(true);
-    expect(can(['designer'], permission)).toBe(permission === OWN);
+    expect(can(['designer'], permission)).toBe(true);
   }
 });
 
-test('designers are refused every enquiry route', async () => {
+test('designers are allowed every enquiry and appointment route except converting (needs customers.write)', async () => {
   const { d1 } = await world();
-  for (const [method, path] of ROUTES.filter(([, p]) => p.startsWith('/v1/enquiries'))) {
+  for (const [method, path] of ROUTES.filter(([, p]) => !p.endsWith('/convert'))) {
     const r = await call(d1, method, path);
-    expect([r.status, r.body.error?.code], `${method} ${path}`).toEqual([403, 'FORBIDDEN']);
+    expect(r.status, `${method} ${path}`).not.toBe(403);
   }
 });
 
-test('designers are refused booking, moving and cancelling', async () => {
+test('a designer books, moves and cancels for another designer, including an admin who is a designer', async () => {
+  const { d1, d2, customer } = await world();
+  const owner = await loginAs(app, { roles: ['admin', 'designer'], name: 'Owner' });
+  const booked = await book(d1, { type: 'consultation', designerId: String(owner.user._id), customerId: customer.id, date: D, time: '11:00' });
+  ok(booked, 201);
+  const a = booked.body.appointment;
+  expect(a.designer.id).toBe(String(owner.user._id));
+  const moved = await d1.agent.patch(`/v1/appointments/${a.id}`).send({ version: a.version, designerId: String(d2.user._id), time: '12:00' });
+  ok(moved);
+  expect(moved.body.appointment.designer.id).toBe(String(d2.user._id));
+  const cancelled = await d1.agent.post(`/v1/appointments/${a.id}/cancel`).send({ version: moved.body.appointment.version, reason: 'Client asked' });
+  ok(cancelled);
+  expect(cancelled.body.appointment.status).toBe('cancelled');
+});
+
+test('designers list every designer, the owner included, to book with', async () => {
+  const { d1, d2 } = await world();
+  const owner = await loginAs(app, { roles: ['admin', 'designer'], name: 'Owner' });
+  const r = await d1.agent.get('/v1/designers');
+  ok(r);
+  expect(r.body.items.map((d) => d.id).sort()).toEqual([d1, d2, owner].map((w) => String(w.user._id)).sort());
+});
+
+test("designers see every designer's appointments and can add an enquiry while booking", async () => {
+  const { d1, d2, customer } = await world();
+  const theirs = (await book(d1, { type: 'consultation', designerId: String(d2.user._id), customerId: customer.id, date: D, time: '11:00' })).body.appointment;
+  ok(await d1.agent.get(`/v1/appointments/${theirs.id}`));
+  const day = await d1.agent.get('/v1/appointments/day').query({ date: D });
+  expect(day.body.designers.map((d) => d.id)).toContain(String(d2.user._id));
+  expect((await d1.agent.get('/v1/appointments')).body.items.map((a) => a.id)).toEqual([theirs.id]);
+  const e = await addEnquiry(d1, { budget: 15000000 });
+  ok(e, 201);
+  ok(await book(d1, { type: 'consultation', designerId: String(d2.user._id), enquiryId: e.body.enquiry.id, date: D, time: '13:00' }), 201);
+});
+
+test('a designer never sees or stores an enquiry budget; front desk does', async () => {
+  const { ops, d1 } = await world();
+  const made = await addEnquiry(d1, { budget: 15000000 });
+  ok(made, 201);
+  const id = made.body.enquiry.id;
+  const ofDesigner = [made, await d1.agent.get(`/v1/enquiries/${id}`), await d1.agent.get('/v1/enquiries')];
+  for (const r of ofDesigner) expect(keysOf(r.body).has('budget'), r.req.path).toBe(false);
+  const fromDesk = await ops.agent.get(`/v1/enquiries/${id}`);
+  expect(fromDesk.body.enquiry.budget).toBeNull();
+  const deskMade = (await addEnquiry(ops, { budget: 9000000, phone: '98450 54321' })).body.enquiry;
+  expect(deskMade.budget).toBe(9000000);
+  expect(keysOf((await d1.agent.get(`/v1/enquiries/${deskMade.id}`)).body).has('budget')).toBe(false);
+  const patched = await d1.agent.patch(`/v1/enquiries/${deskMade.id}`).send({ version: deskMade.version, budget: 1, interest: 'x' });
+  ok(patched);
+  expect((await ops.agent.get(`/v1/enquiries/${deskMade.id}`)).body.enquiry.budget).toBe(9000000);
+});
+
+test("designers still cannot read other designers' orders or convert enquiries", async () => {
   const { d1 } = await world();
-  for (const [method, path] of ROUTES.filter(([, , p]) => p === WRITE)) {
-    const r = await call(d1, method, path);
-    expect([r.status, r.body.error?.code], `${method} ${path}`).toEqual([403, 'FORBIDDEN']);
-  }
-});
-
-test('designers see only their own appointments', async () => {
-  const { ops, d1, d2, customer } = await world();
-  const at = (designer, time) =>
-    book(ops, { type: 'consultation', designerId: String(designer.user._id), customerId: customer.id, date: D, time });
-  const mine = (await at(d1, '11:00')).body.appointment;
-  const theirs = (await at(d2, '11:00')).body.appointment;
-  expect((await d1.agent.get(`/v1/appointments/${theirs.id}`)).status).toBe(404);
-  ok(await d1.agent.get(`/v1/appointments/${mine.id}`));
-  const day = await d1.agent.get('/v1/appointments/day').query({ date: D, designerId: String(d2.user._id) });
-  expect(day.body.designers.map((d) => d.id)).toEqual([String(d1.user._id)]);
-  const list = await d1.agent.get('/v1/appointments');
-  expect(list.body.items.map((a) => a.id)).toEqual([mine.id]);
-  const byCustomer = await d1.agent.get('/v1/appointments').query({ customerId: customer.id });
-  expect(byCustomer.body.items.map((a) => a.id)).toEqual([mine.id]);
+  expect((await d1.agent.get(`/v1/orders/${ID}`)).status).toBe(404);
+  const r = await d1.agent.post(`/v1/enquiries/${ID}/convert`).send({ version: 0 });
+  expect([r.status, r.body.error?.code]).toEqual([403, 'FORBIDDEN']);
 });
 
 test('operations and admins are allowed every front-office route', async () => {
@@ -190,28 +225,21 @@ test('an enquiry from phone call to order', async () => {
   ]);
 });
 
-test("designers never see an enquiry's phone; front desk does", async () => {
+test("designers see an enquiry's phone, as they take the enquiries", async () => {
   const { ops, d1 } = await world();
   const e = (await addEnquiry(ops, { phone: '98450 12345' })).body.enquiry;
   const booked = await book(ops, { type: 'consultation', designerId: String(d1.user._id), enquiryId: e.id, date: D, time: '11:00' });
   ok(booked, 201);
   const a = booked.body.appointment;
   expect(a.enquiry.phone).toBeTruthy();
-  const forDesigner = [
+  for (const r of [
     await d1.agent.get(`/v1/appointments/${a.id}`),
     await d1.agent.get('/v1/appointments/day').query({ date: D }),
     await d1.agent.get('/v1/appointments'),
-  ];
-  for (const r of forDesigner) {
+  ]) {
     ok(r);
-    expect(JSON.stringify(r.body)).not.toContain('9845012345');
-    expect(JSON.stringify(r.body)).not.toContain('98450 12345');
-    expect(keysOf(r.body).has('phone')).toBe(false);
+    expect(JSON.stringify(r.body)).toContain('9845012345');
   }
-  expect(forDesigner[0].body.appointment.enquiry).toEqual({ id: e.id, name: 'Priya Sharma' });
-  const desk = [await ops.agent.get(`/v1/appointments/${a.id}`), await ops.agent.get('/v1/appointments')];
-  expect(desk[0].body.appointment.enquiry.phone).toBeTruthy();
-  expect(desk[1].body.items[0].enquiry.phone).toBeTruthy();
 });
 
 // A user who holds only some permissions (no role does) reaches each route; a refusal is 403 before
