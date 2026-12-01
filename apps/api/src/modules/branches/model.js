@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { commonFields } from '../../core/commonFields.js';
 
-const DEFAULT_INVOICE_TERMS =
+export const DEFAULT_INVOICE_TERMS =
   '1. Goods once sold will not be taken back or exchanged\n2. All disputes are subject to Karnataka jurisdiction only';
 
 const branchSchema = new mongoose.Schema({

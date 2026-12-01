@@ -13,6 +13,9 @@ export function toInvoiceJson(view) {
     number: invoice.number ?? null,
     date: invoice.date ?? null,
     dueDate: invoice.dueDate ?? null,
+    quotation: invoice.quotation
+      ? { number: invoice.quotation.number, date: invoice.quotation.date, validUntil: invoice.quotation.validUntil }
+      : null,
     customer: view.customer,
     order: view.order,
     lines: view.lines,

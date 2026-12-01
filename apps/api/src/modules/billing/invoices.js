@@ -24,6 +24,7 @@ import {
   newPdfKey,
   sellerSnapshot,
   takeDocumentNumber,
+  takeQuotationNumber,
   toImmutableError,
 } from './documents.js';
 import { CreditNote, Invoice } from './model.js';
@@ -122,6 +123,15 @@ async function proposeLines(branchId, order, allGarments, session) {
 const existingDraftOf = (branchId, orderId, session) =>
   Invoice.findOne({ branchId, orderId, status: 'draft' }).session(session ?? null).lean();
 
+/** The quotation number, date and validity a new draft starts with (inside the creating transaction). */
+async function newQuotation(branchId, session) {
+  const now = clock.now();
+  const date = istDate(now);
+  const { number, fyCode } = await takeQuotationNumber({ branchId, now }, session);
+  const { quotationValidityDays } = await readSettings(branchId, session);
+  return { number, fyCode, date, validUntil: addDaysYmd(date, quotationValidityDays) };
+}
+
 /** Opens the order's draft bill, or makes it from the garments, charges and rush fee not yet billed. */
 export async function createDraftFromOrder(branchId, orderId, actor) {
   const existing = mongoose.isValidObjectId(orderId) && (await existingDraftOf(branchId, orderId));
@@ -132,6 +142,7 @@ export async function createDraftFromOrder(branchId, orderId, actor) {
       if (order.status === 'cancelled') throw businessRule('INVALID_STATUS', 'A cancelled order cannot be billed');
       const lines = await proposeLines(branchId, order, garments, session);
       if (!lines.length) throw businessRule('NOTHING_TO_BILL', 'Everything on this order has been billed');
+      const quotation = await newQuotation(branchId, session);
       const [invoice] = await Invoice.create(
         [
           {
@@ -139,6 +150,7 @@ export async function createDraftFromOrder(branchId, orderId, actor) {
             customerId: order.customerId,
             orderId: order._id,
             status: 'draft',
+            quotation,
             draft: { lines, invoiceDiscount: 0, invoiceDiscountReason: '', notes: '' },
             createdBy: actor.userId,
             updatedBy: actor.userId,
@@ -162,16 +174,25 @@ export async function createDraftFromOrder(branchId, orderId, actor) {
 export async function createBlankDraft(branchId, customerId, actor) {
   const customer = await getCustomer(branchId, customerId).catch(() => null);
   if (!customer) throw validationError([{ path: 'customerId', message: 'Unknown customer' }]);
-  const invoice = await Invoice.create({
-    branchId,
-    customerId: customer._id,
-    orderId: null,
-    status: 'draft',
-    draft: { lines: [], invoiceDiscount: 0, invoiceDiscountReason: '', notes: '' },
-    createdBy: actor.userId,
-    updatedBy: actor.userId,
+  return withTransaction(async (session) => {
+    const quotation = await newQuotation(branchId, session);
+    const [invoice] = await Invoice.create(
+      [
+        {
+          branchId,
+          customerId: customer._id,
+          orderId: null,
+          status: 'draft',
+          quotation,
+          draft: { lines: [], invoiceDiscount: 0, invoiceDiscountReason: '', notes: '' },
+          createdBy: actor.userId,
+          updatedBy: actor.userId,
+        },
+      ],
+      { session },
+    );
+    return invoice.toObject();
   });
-  return invoice.toObject();
 }
 
 // --- Maths -------------------------------------------------------------------------------------
@@ -282,6 +303,12 @@ export async function updateDraft(branchId, id, { version, patch }, user, actor)
     invoice.draft.invoiceDiscount = patch.invoiceDiscount?.amount ?? 0;
     invoice.draft.invoiceDiscountReason = patch.invoiceDiscount?.reason ?? '';
     invoice.draft.notes = patch.notes;
+    if (patch.validUntil && invoice.quotation) {
+      if (patch.validUntil < invoice.quotation.date) {
+        throw validationError([{ path: 'validUntil', message: 'Valid until cannot be before the quotation date' }]);
+      }
+      invoice.quotation.validUntil = patch.validUntil;
+    }
     invoice.updatedBy = actor.userId;
     invoice.increment();
     await invoice.save({ session });
@@ -497,6 +524,7 @@ export async function issueInvoice(branchId, id, { version }, actor) {
         notes: draft.notes ?? '',
         signatory: seller.legalName,
         order: order ? { orderNo: order.orderNo } : null,
+        quotation: invoice.quotation ? { number: invoice.quotation.number, date: invoice.quotation.date } : null,
       };
       invoice.set({
         status: 'issued',

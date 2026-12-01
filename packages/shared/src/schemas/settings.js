@@ -39,6 +39,7 @@ const expenseCategories = z
 const settingsFields = z.strictObject({
   advancePercent: z.int().min(0).max(100),
   billDueDays: z.int().min(0).max(365),
+  quotationValidityDays: z.int().min(1).max(90),
   cancellationRefundSchedule: z
     .array(z.strictObject({ uptoStage: stageKey, refundPercent: z.int().min(0).max(100) }))
     .max(20),
@@ -94,6 +95,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   expenseCategories: DEFAULT_EXPENSE_CATEGORIES.map((c) => ({ ...c })),
   advancePercent: 100,
   billDueDays: 0,
+  quotationValidityDays: 7,
   cancellationRefundSchedule: [],
   uncollectedFlagDays: 7,
   stageDurations: {

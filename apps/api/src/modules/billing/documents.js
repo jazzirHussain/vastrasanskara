@@ -4,6 +4,7 @@ import { financialYear, istDate } from '@vs/shared/fy.js';
 import { stateName } from '@vs/shared/states.js';
 import { businessRule } from '../../core/errors.js';
 import { nextDocumentNumber } from '../../core/numbering.js';
+import { DEFAULT_INVOICE_TERMS } from '../branches/model.js';
 import { getBranch } from '../branches/service.js';
 import { readSettings } from '../settings/service.js';
 import { BillingGuard, ImmutableDocumentError } from './model.js';
@@ -26,6 +27,27 @@ export async function takeDocumentNumber({ branchId, docType, now }, session) {
     if (!(err instanceof RangeError)) throw err;
     throw businessRule('DOC_NUMBER_TOO_LONG', 'The bill number would be longer than 16 characters; shorten the prefix', {
       docType,
+    });
+  }
+}
+
+/**
+ * The next gapless quotation number, e.g. 'V/QO/2627/0001'. Quotations are drafts, so they are
+ * not a billing document type (DOC_TYPES drives the GST registers). Must run inside the
+ * transaction that creates the draft: an aborted creation gives the number back.
+ */
+export async function takeQuotationNumber({ branchId, now }, session) {
+  const branch = await getBranch(branchId);
+  const prefix = branch.prefixes?.quotation || 'V/QO';
+  const fyCode = financialYear(now).code;
+  const start = (await readSettings(branchId, session)).numberSeries[`quotation:${fyCode}`] ?? 1;
+  const { number } = await nextDocumentNumber({ branchId, docType: 'quotation', now, start }, session);
+  try {
+    return { number: formatDocumentNumber(prefix, fyCode, number), fyCode };
+  } catch (err) {
+    if (!(err instanceof RangeError)) throw err;
+    throw businessRule('DOC_NUMBER_TOO_LONG', 'The quotation number would be longer than 16 characters; shorten the prefix', {
+      docType: 'quotation',
     });
   }
 }
@@ -70,7 +92,7 @@ export function sellerSnapshot(branch) {
       ifsc: branch.bank?.ifsc ?? '',
       bankName: branch.bank?.bankName ?? '',
     },
-    invoiceTerms: branch.invoiceTerms ?? '',
+    invoiceTerms: branch.invoiceTerms ?? DEFAULT_INVOICE_TERMS,
     signatureKey: branch.signatureKey ?? null,
   };
 }

@@ -210,6 +210,19 @@ export const Invoice = discriminator('invoice', {
     invoiceDiscountReason: { type: String, default: '' },
     notes: { type: String, default: '' },
   },
+  // The quotation a draft is shown as: numbered when the draft is made, kept when the bill is issued.
+  quotation: {
+    type: new mongoose.Schema(
+      {
+        number: { type: String, required: true },
+        fyCode: { type: String, required: true },
+        date: { type: String, required: true },
+        validUntil: { type: String, required: true },
+      },
+      { _id: false },
+    ),
+    default: null,
+  },
   dueDate: { type: String, default: null },
   totals: totalsFields(),
   interState: { type: Boolean, default: false },
