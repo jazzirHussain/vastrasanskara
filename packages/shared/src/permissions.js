@@ -34,6 +34,8 @@ export const PERMISSIONS = Object.freeze({
   APPOINTMENTS_WRITE: 'appointments.write',
   APPOINTMENTS_OWN: 'appointments.own',
   IMPORTS_RUN: 'imports.run',
+  MARKETING_VIEW: 'marketing.view',
+  MARKETING_WRITE: 'marketing.write',
 });
 
 const ALL = Object.values(PERMISSIONS);

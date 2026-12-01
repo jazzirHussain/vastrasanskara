@@ -9,6 +9,7 @@ import * as customers from './modules/customers/model.js';
 import * as dashboard from './modules/dashboard/model.js';
 import * as enquiries from './modules/enquiries/model.js';
 import * as expenses from './modules/expenses/model.js';
+import * as marketing from './modules/marketing/model.js';
 import * as measurements from './modules/measurements/model.js';
 import * as orders from './modules/orders/model.js';
 import * as periods from './modules/periods/model.js';
@@ -29,7 +30,7 @@ const isBaseModel = (value) => typeof value === 'function' && value.prototype in
 const modelsOf = (mod) => Object.values(mod).filter(isBaseModel);
 
 export const MODELS = Object.freeze([
-  ...new Set([appointments, billing, branches, catalog, customers, dashboard, enquiries, expenses, measurements, orders, periods, production, reports, settings, stock, users, vendors, workers, imports, auth, audit, jobsModel, notify].flatMap(modelsOf)),
+  ...new Set([appointments, billing, branches, catalog, customers, dashboard, enquiries, expenses, marketing, measurements, orders, periods, production, reports, settings, stock, users, vendors, workers, imports, auth, audit, jobsModel, notify].flatMap(modelsOf)),
 ]);
 
 /** Collections the app writes without a Mongoose model. */

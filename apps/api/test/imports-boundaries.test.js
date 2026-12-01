@@ -21,6 +21,9 @@ test('the imports module reads other modules only through their services', () =>
       } else if (path.relative(SRC, file) === path.join('modules', 'setup', 'goLive.js')) {
         // The go-live checklist reads the import summary, through the service only.
         if (target.startsWith(imports + path.sep)) expect(path.basename(target)).toBe('service.js');
+      } else if (path.relative(SRC, file) === path.join('modules', 'marketing', 'sheet.js')) {
+        // The marketing sheet reuses the import engine's file reading and nothing else of it.
+        if (target.startsWith(imports + path.sep)) expect(path.basename(target)).toBe('sheets.js');
       } else if (!['jobs.js', 'app.js', 'models.js'].includes(path.relative(SRC, file))) {
         expect(target.startsWith(imports + path.sep), `${path.relative(SRC, file)} imports ${spec}`).toBe(false);
       }
