@@ -12,6 +12,9 @@
 
 main() {
   set -euo pipefail
+  # The logger reads NODE_ENV when its module loads, before .env is read; without this the
+  # migration would print pretty logs with a dev-only package this install does not have.
+  export NODE_ENV=production
 
   local sha="${1:?usage: remote-deploy.sh <git-sha> <api-host>}"
   local api_host="${2:?usage: remote-deploy.sh <git-sha> <api-host>}"
