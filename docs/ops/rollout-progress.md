@@ -32,7 +32,7 @@ Last updated: 2026-12-02 (Stages 0, 1, 2, 3, 6 done; 4 and 5 partly done; 7 bloc
 | 5 | Email: SES domain, DKIM/SPF/DMARC, production access (§6) | ⏳ Domain verified and DKIM SUCCESS 2026-12-02; production access request PENDING (AWS review); DMARC duplicate removed |
 | 6 | Configuration: SSM parameters `/vastrasanskara/prod/*` (§7) | ✅ Done 2026-12-02 (13 parameters) |
 | 7 | Web hosting: S3 + CloudFront + headers (§2) | ⏳ Blocked 2026-12-02: CloudFront needs account verification (AWS Support). Bucket, OAC and headers policy are done |
-| 8 | GitHub OIDC deploy role + `production` environment, first deploy, bootstrap owner (§9, §10) | ⏳ AWS side done 2026-12-02 (OIDC provider, role `vastrasanskara-prod-github-deploy`); GitHub environment, branch decision and first deploy pending |
+| 8 | GitHub OIDC deploy role + `production` environment, first deploy, bootstrap owner (§9, §10) | ⏳ AWS side done 2026-12-02 (OIDC provider, role `vastrasanskara-prod-github-deploy`); GitHub environment confirmed; `main` pushed 2026-12-02 (commit 154ce45); first deploy run status to be confirmed in GitHub Actions |
 | 9 | Monitoring: CloudWatch agent, health check, job-failure alarm, EC2 recovery, EBS snapshots (§8) | ⬜ |
 
 ## Done so far
@@ -60,7 +60,8 @@ Last updated: 2026-12-02 (Stages 0, 1, 2, 3, 6 done; 4 and 5 partly done; 7 bloc
 - GitHub OIDC provider `token.actions.githubusercontent.com` created in account 907525912463.
 - Role `vastrasanskara-prod-github-deploy`: trusted only for `repo:jazzirHussain/vastrasanskara:environment:production`. Permissions: web bucket write/delete/list, CloudFront invalidation (`*` for now, narrow to the distribution after Stage 7), SSM SendCommand on instance `i-0f08669c0d923b113` and AWS-RunShellScript, SSM GetCommandInvocation.
 - The repo is public, so the server needs no deploy key.
-- To do: GitHub `production` environment with secret `AWS_DEPLOY_ROLE_ARN` (= the role ARN) and variables `API_HOST`=api.vastrasanskara.com, `WEB_BUCKET`=vastrasanskara-prod-web, `INSTANCE_ID`=i-0f08669c0d923b113, `CLOUDFRONT_DISTRIBUTION_ID` (after Stage 7). Decide the branch (guide: `main`; code currently on `develop`). First deploy, then bootstrap (§10).
+- Branch decided: deploy from `main`. `main` merged from `develop` and pushed as 154ce45 (includes the remote `build:web` script commit 3187a55). The `gh` CLI shows zero workflow runs and is logged in as a different account, so the run status must be checked in the GitHub Actions tab.
+- GitHub `production` environment (confirmed by the user) with secret `AWS_DEPLOY_ROLE_ARN` (= the role ARN) and variables `API_HOST`=api.vastrasanskara.com, `WEB_BUCKET`=vastrasanskara-prod-web, `INSTANCE_ID`=i-0f08669c0d923b113, `CLOUDFRONT_DISTRIBUTION_ID` (after Stage 7). Decide the branch (guide: `main`; code currently on `develop`). First deploy, then bootstrap (§10).
 
 ### Stage 7 — 2026-12-02 (partial, blocked)
 - S3 bucket `vastrasanskara-prod-web` (ap-south-1): public access blocked, encryption on. No Object Lock (not needed).
