@@ -6,6 +6,7 @@ import { createDownloadUrl } from '../../core/files/service.js';
 import { notFound } from '../../core/errors.js';
 import { emitToAllBranches } from '../../core/notify/emit.js';
 import { logger } from '../../logger.js';
+import { pdfFilename, quotationSnapshot } from './invoices.js';
 import { BillingDocument } from './model.js';
 import { documentDefinition } from './pdfLayouts.js';
 
@@ -122,4 +123,19 @@ export async function pdfLink(branchId, user, docId, storage) {
   const status = doc.pdf.status === 'rendering' ? 'pending' : doc.pdf.status;
   if (status !== 'ready') return { status, url: null, filename };
   return { status, url: await createDownloadUrl(storage, user, doc.pdf.key), filename };
+}
+
+/** { body, filename } of a draft's quotation, rendered on the spot and never stored. */
+export async function renderQuotationPdf(branchId, id, { storage }) {
+  const snapshot = await quotationSnapshot(branchId, id);
+  const logo = await logoOf(storage, snapshot.seller?.logoKey);
+  const signature = await logoOf(storage, snapshot.seller?.signatureKey);
+  let body;
+  try {
+    body = await renderPdf(documentDefinition(snapshot, { logo, signature }));
+  } catch (err) {
+    if (!logo && !signature) throw err;
+    body = await renderPdf(documentDefinition(snapshot)); // an image that will not embed never blocks a quotation
+  }
+  return { body, filename: pdfFilename(snapshot.number || 'quotation') };
 }

@@ -790,6 +790,35 @@ async function issuedView(branchId, invoice, session) {
 }
 
 /**
+ * What a quotation PDF prints: the draft as it stands today, never stored. 404 unless the bill is
+ * still a draft; 409 until every line has a price-list item (there are no totals before then).
+ */
+export async function quotationSnapshot(branchId, id) {
+  const invoice = await getInvoice(branchId, id);
+  if (invoice.status !== 'draft') throw notFound();
+  const view = await draftView(branchId, invoice);
+  if (!view.totals) throw conflict('QUOTATION_INCOMPLETE', 'Finish the quotation first: every line needs a price-list item');
+  const customer = await getCustomer(branchId, invoice.customerId);
+  const { branch } = await supplyFor(branchId, customer);
+  const q = invoice.quotation ?? {};
+  return {
+    docType: 'quotation',
+    title: 'Quotation',
+    number: q.number ?? '',
+    date: q.date ?? '',
+    validUntil: q.validUntil ?? '',
+    seller: sellerSnapshot(branch),
+    customer: customerSnapshot(customer),
+    placeOfSupply: view.placeOfSupply,
+    lines: view.lines,
+    invoiceDiscount: view.invoiceDiscount,
+    totals: view.totals,
+    amountInWords: amountInWords(view.totals.total),
+    notes: view.notes,
+  };
+}
+
+/**
  * A bill as shown: a draft is computed from today's price list, customer and branch (with
  * warnings for what blocks issuing); an issued or cancelled bill comes from its snapshot.
  * `amountInWords` is added for the JSON.

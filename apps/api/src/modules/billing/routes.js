@@ -15,6 +15,7 @@ import {
   refundSchema,
 } from '@vs/shared/schemas/billing.js';
 import { actorFrom, requirePermission } from '../../core/auth/middleware.js';
+import { contentDisposition } from '../../core/http.js';
 import { idempotent } from '../../core/idempotency.js';
 import { validate, versioned } from '../../core/validate.js';
 import { logger } from '../../logger.js';
@@ -57,6 +58,7 @@ import {
   setReminderPause,
   startIntegrityCheck,
   pdfLink,
+  renderQuotationPdf,
   updateDraft,
 } from './service.js';
 
@@ -135,6 +137,14 @@ export function billingRouter(storage) {
 
   router.get('/documents/:id/pdf', async (req, res) => {
     res.json(await pdfLink(req.user.branchId, req.user, req.params.id, storage));
+  });
+
+  // A draft's quotation, rendered on request from today's figures; nothing is stored.
+  router.get('/invoices/:id/quotation.pdf', async (req, res) => {
+    const { body, filename } = await renderQuotationPdf(req.user.branchId, req.params.id, { storage });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', contentDisposition(filename));
+    res.send(body);
   });
 
   router.get('/invoices/:id', async (req, res) => {

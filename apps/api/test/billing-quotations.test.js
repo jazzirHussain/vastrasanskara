@@ -7,6 +7,8 @@ import { clock } from '../src/clock.js';
 import { Branch, DEFAULT_INVOICE_TERMS } from '../src/modules/branches/model.js';
 import { Invoice } from '../src/modules/billing/model.js';
 import { sellerSnapshot } from '../src/modules/billing/documents.js';
+import { quotationSnapshot } from '../src/modules/billing/invoices.js';
+import { documentDefinition } from '../src/modules/billing/pdfLayouts.js';
 import { Settings } from '../src/modules/settings/model.js';
 import migration from '../src/migrations/002-quotation-numbers.js';
 
@@ -156,4 +158,66 @@ test('the migration numbers existing drafts by creation time, once, and leaves i
   await migration.up(db);
   expect(JSON.stringify([await get(early), await get(late)])).toBe(snapshot);
   expect(await counterValue()).toBe(2);
+});
+
+// --- The quotation PDF -------------------------------------------------------------------------
+
+const binary = (res, cb) => {
+  const chunks = [];
+  res.on('data', (c) => chunks.push(c));
+  res.on('end', () => cb(null, Buffer.concat(chunks)));
+};
+const getPdf = (who, invoice) => who.agent.get(`/v1/billing/invoices/${invoice.id}/quotation.pdf`).buffer(true).parse(binary);
+
+test('a draft downloads as a quotation PDF named after its number, and nothing is stored', async () => {
+  const { ops, takeOrder } = await world();
+  freeze();
+  const invoice = await draftFor(await takeOrder());
+  const before = await Invoice.findById(invoice.id).lean();
+  const r = await getPdf(ops, invoice);
+  expect(r.status).toBe(200);
+  expect(r.headers['content-type']).toMatch(/application\/pdf/);
+  expect(r.headers['content-disposition']).toBe('attachment; filename="V-QO-2627-0001.pdf"');
+  expect(r.body.subarray(0, 4).toString()).toBe('%PDF');
+  expect(await Invoice.findById(invoice.id).lean()).toEqual(before);
+  expect(await mongoose.connection.collection('billingDocuments').countDocuments({ 'pdf.key': { $exists: true, $ne: null } })).toBe(0);
+});
+
+test('the quotation snapshot prints as QUOTATION with an expiry date and no tax split', async () => {
+  const { takeOrder } = await world();
+  freeze();
+  const invoice = await draftFor(await takeOrder());
+  const snapshot = await quotationSnapshot(await branchIdOf(), invoice.id);
+  expect(snapshot).toMatchObject({ docType: 'quotation', title: 'Quotation', number: 'V/QO/2627/0001', date: '2026-10-15', validUntil: '2026-10-22' });
+  expect(snapshot.totals.total).toBeGreaterThan(0);
+  const def = JSON.stringify(documentDefinition(snapshot));
+  for (const s of ['QUOTATION', 'Quotation No.', 'Expiry Date', '22/10/2026', 'Total Amount']) expect(def).toContain(s);
+  for (const s of ['CGST', 'SGST', 'IGST', 'HSN/SAC']) expect(def).not.toContain(s);
+});
+
+test('an issued bill has no quotation PDF', async () => {
+  const { ops, takeOrder } = await world();
+  freeze();
+  const invoice = await draftFor(await takeOrder());
+  expect((await issue(ops, invoice)).status).toBe(201);
+  const r = await ops.agent.get(`/v1/billing/invoices/${invoice.id}/quotation.pdf`);
+  expect([r.status, r.body.error.code]).toEqual([404, 'NOT_FOUND']);
+});
+
+test('a draft with a line that has no price-list item cannot be printed yet', async () => {
+  const { ops, takeOrder } = await world();
+  freeze();
+  const invoice = await draftFor(await takeOrder());
+  const r1 = await put(ops, invoice, { lines: invoice.lines.map((l) => ({ ...lineBody(l), itemId: null })) });
+  expect(r1.status, JSON.stringify(r1.body)).toBe(200);
+  const r = await ops.agent.get(`/v1/billing/invoices/${invoice.id}/quotation.pdf`);
+  expect([r.status, r.body.error.code]).toEqual([409, 'QUOTATION_INCOMPLETE']);
+});
+
+test('a user without money.view cannot download a quotation', async () => {
+  const { d1, takeOrder } = await world();
+  freeze();
+  const invoice = await draftFor(await takeOrder());
+  const r = await d1.agent.get(`/v1/billing/invoices/${invoice.id}/quotation.pdf`);
+  expect(r.status).toBe(403);
 });

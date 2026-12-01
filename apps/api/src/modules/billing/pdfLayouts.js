@@ -151,6 +151,53 @@ function invoiceDefinition(snapshot, { logo, signature }) {
   });
 }
 
+// HSN CODE is shown only when every line is under one.
+const sharedHsn = (lines) => {
+  const codes = new Set(lines.map((l) => l.item?.hsnSac ?? l.hsnSac ?? ''));
+  return codes.size === 1 ? [...codes][0] : '';
+};
+
+// A quotation is read by customers, who expect dd/mm/yyyy (as in the shop's own template).
+const slashDate = (ymd) => (/^\d{4}-\d{2}-\d{2}$/.test(ymd ?? '') ? ymd.split('-').reverse().join('/') : '');
+
+function quotationDefinition(snapshot, { logo, signature }) {
+  const t = snapshot.totals ?? {};
+  const lines = snapshot.lines ?? [];
+  const lineTotal = (l) => (l.taxable ?? 0) + (l.invoiceDiscountShare ?? 0);
+  const rows = lines.map((l, i) => ({
+    no: i + 1,
+    ...withDiscount(splitDescription(l.description), l),
+    qty: qtyOf(l),
+    rate: inr(l.rate),
+    total: inr(lineTotal(l)),
+  }));
+  const gst = (t.cgst ?? 0) + (t.sgst ?? 0) + (t.igst ?? 0);
+  // Prices are before GST, so the total reconciles through one GST line rather than a tax block.
+  const extraTotals = [
+    ...(snapshot.invoiceDiscount?.amount ? [['Bill discount', `-${inr(snapshot.invoiceDiscount.amount)}`]] : []),
+    ...(gst ? [['GST', inr(gst)]] : []),
+    ...roundOffRow(t),
+  ];
+  const hsn = sharedHsn(lines);
+  return document(snapshot, {
+    logo,
+    signature,
+    title: 'QUOTATION',
+    band: [
+      ['Quotation No.', snapshot.number],
+      ['Quotation Date', slashDate(snapshot.date)],
+      ['Expiry Date', slashDate(snapshot.validUntil)],
+      ...(hsn ? [['HSN CODE', hsn]] : []),
+    ],
+    before: [parties(snapshot)],
+    middle: [
+      itemsTable(rows, { subtotalQty: String(sum(lines, (l) => Number(l.quantity) || 0)), subtotal: inr(sum(lines, lineTotal)) }),
+      ...(snapshot.notes ? [{ text: [{ text: 'Notes  ', bold: true }, snapshot.notes], fontSize: 9, margin: [0, 8, 0, 0] }] : []),
+    ],
+    total: { totalLabel: 'Total Amount', total: inr(t.total), extraTotals },
+  });
+}
+
 function creditNoteDefinition(snapshot, { logo, signature }) {
   const t = snapshot.totals ?? {};
   const lines = snapshot.lines ?? [];
@@ -259,6 +306,7 @@ function refundDefinition(snapshot, { logo, signature }) {
 
 const BUILDERS = {
   invoice: invoiceDefinition,
+  quotation: quotationDefinition,
   credit_note: creditNoteDefinition,
   receipt: receiptDefinition,
   receipt_voucher: receiptVoucherDefinition,
