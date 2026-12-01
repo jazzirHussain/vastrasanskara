@@ -11,6 +11,7 @@ import { PageHeader } from '../../components/PageHeader.jsx';
 import { PHONE_QUERY } from '../../components/ResponsiveTable.jsx';
 import { StatusBadge } from '../../components/StatusBadge.jsx';
 import { billErrorMessage } from '../../lib/errorMessages.js';
+import { fieldErrors } from '../../lib/fieldErrors.js';
 import { useCatalogItems } from '../catalog/catalogApi.js';
 import { BillLines, DiscountField } from './BillLines.jsx';
 import { BillTotals } from './BillTotals.jsx';
@@ -123,6 +124,9 @@ function DraftForm({ invoice, allItems, onIssue, onReload }) {
   const orderMoney = useOrderMoney(invoice.order?.id, { enabled: Boolean(invoice.order) });
   const save = useSaveDraft(invoice.id);
   const [form, setForm] = useState(() => formFrom(invoice));
+  // The date as typed: a browser date field reports '' until a whole date is in, so the form takes
+  // only complete dates, and the draft is saved when the field is left.
+  const [untilText, setUntilText] = useState(form.validUntil);
   const [showBillDiscount, setShowBillDiscount] = useState(Boolean(invoice.invoiceDiscount));
   const formRef = useRef(form);
   const versionRef = useRef(invoice.version);
@@ -170,6 +174,18 @@ function DraftForm({ invoice, allItems, onIssue, onReload }) {
     if (await commit()) onIssue({ version: versionRef.current, total: preview.calc.totals.total });
   }
 
+  function changeUntil(value) {
+    setUntilText(value);
+    if (value) update({ validUntil: value });
+  }
+
+  // Left empty, the field goes back to the date the form holds.
+  function leaveUntil() {
+    if (!untilText) setUntilText(formRef.current.validUntil);
+    commit();
+  }
+
+  const untilError = checked.validUntilError ?? fieldErrors(save.error).validUntil;
   const ready = checked.canIssue && preview.calc && blocking.length === 0 && !save.isPending;
   const rates = preview.calc?.lines.map((l) => l.rateBp) ?? [];
 
@@ -182,9 +198,11 @@ function DraftForm({ invoice, allItems, onIssue, onReload }) {
             type="date"
             label="Valid until"
             min={invoice.quotation?.date}
-            value={form.validUntil}
+            value={untilText}
             required
-            onChange={(e) => e.currentTarget.value && update({ validUntil: e.currentTarget.value }, true)}
+            error={untilError}
+            onChange={(e) => changeUntil(e.currentTarget.value)}
+            onBlur={leaveUntil}
           />
         </Group>
         <Who invoice={invoice} />
@@ -238,7 +256,7 @@ function DraftForm({ invoice, allItems, onIssue, onReload }) {
             </Button>
           ))}
 
-        <QuotationDownload invoiceId={invoice.id} />
+        <QuotationDownload invoiceId={invoice.id} onBeforeDownload={commit} />
 
         <Textarea
           label="Note on the bill (optional)"

@@ -69,6 +69,7 @@ export function formFrom(invoice) {
     billDiscount: discountFrom(invoice.invoiceDiscount?.amount ?? 0, invoice.invoiceDiscount?.reason ?? ''),
     notes: invoice.notes ?? '',
     validUntil: invoice.quotation?.validUntil ?? '',
+    quotationDate: invoice.quotation?.date ?? '',
   };
 }
 
@@ -120,9 +121,12 @@ export function checkForm(form) {
   if (base !== null && billDiscount === null) billErrors.discount = 'Enter the discount in rupees or %';
   else if (billDiscount !== null && billDiscount > base) billErrors.discount = 'The discount is more than the bill';
   if (billDiscount > 0 && !form.billDiscount.reason.trim()) billErrors.reason = 'Say why there is a discount';
-  const canSave = lines.every((l) => !hasAny(l.errors)) && !hasAny(billErrors);
+  // Dates are yyyy-mm-dd, so they compare as text.
+  const validUntilError =
+    form.validUntil && form.quotationDate && form.validUntil < form.quotationDate ? 'Valid until cannot be before the quotation date' : null;
+  const canSave = lines.every((l) => !hasAny(l.errors)) && !hasAny(billErrors) && !validUntilError;
   const canIssue = canSave && lines.length > 0 && lines.every((l) => !hasAny(l.warnings));
-  return { lines, billDiscount, billErrors, canSave, canIssue };
+  return { lines, billDiscount, billErrors, validUntilError, canSave, canIssue };
 }
 
 /** The PUT body without `version` (only for a form that can be saved). */
@@ -156,7 +160,8 @@ export function toBody(form, checked = checkForm(form)) {
 export function previewTotals(form, checked, itemsById, interState) {
   if (!form.lines.length) return { code: 'NO_LINES' };
   if (form.lines.some((l) => !itemsById.has(l.itemId))) return { missing: 'item' };
-  if (!checked.canSave) return { code: 'INVALID_AMOUNT' };
+  // Only the figures matter here: a wrong valid-until date does not stop the totals.
+  if (checked.lines.some((l) => hasAny(l.errors)) || hasAny(checked.billErrors)) return { code: 'INVALID_AMOUNT' };
   try {
     const calc = computeInvoice({
       lines: form.lines.map((l, i) => {

@@ -516,7 +516,7 @@ test('deleting a draft goes back to the order without an error', async () => {
   expect(screen.queryByText(/could not be found/)).toBeNull();
 });
 
-test('the quotation is dated and its valid-until date is saved', async () => {
+test('the quotation is dated and its valid-until date is saved when the field is left', async () => {
   asFrontDesk();
   catalog();
   const { puts } = draftServer(draftFixture());
@@ -525,12 +525,71 @@ test('the quotation is dated and its valid-until date is saved', async () => {
   expect(screen.getByText(/Date Wed 28 Oct/)).toBeInTheDocument();
   const until = screen.getByLabelText(/Valid until/);
   expect(until).toHaveValue('2026-11-27');
-  fireEvent.change(until, { target: { value: '' } });
-  expect(until).toHaveValue('2026-11-27');
-  expect(puts).toHaveLength(0);
   fireEvent.change(until, { target: { value: '2026-12-15' } });
+  expect(until).toHaveValue('2026-12-15');
+  await new Promise((r) => setTimeout(r, 50));
+  expect(puts).toHaveLength(0); // not on every keystroke
+  fireEvent.blur(until);
   await expect.poll(() => puts.length).toBe(1);
   expect(puts[0]).toMatchObject({ version: 0, validUntil: '2026-12-15' });
+});
+
+test('a valid-until date before the quotation date is shown on the field and not saved', async () => {
+  asFrontDesk();
+  catalog();
+  const { puts } = draftServer(draftFixture());
+  renderApp('/bills/inv1');
+  await screen.findByRole('heading', { name: 'Quotation V/QO/2627/0001', level: 1 });
+  const until = screen.getByLabelText(/Valid until/);
+  fireEvent.change(until, { target: { value: '2026-10-20' } });
+  fireEvent.blur(until);
+  expect(await screen.findByText('Valid until cannot be before the quotation date')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Finalize & bill' })).toBeDisabled();
+  expect(within(totals()).getByText('₹2,100.00')).toBeInTheDocument(); // the totals still show
+  await new Promise((r) => setTimeout(r, 50));
+  expect(puts).toHaveLength(0);
+  fireEvent.change(until, { target: { value: '2026-12-01' } });
+  fireEvent.blur(until);
+  await expect.poll(() => puts.length).toBe(1);
+  expect(puts[0]).toMatchObject({ validUntil: '2026-12-01' });
+  expect(screen.queryByText('Valid until cannot be before the quotation date')).toBeNull();
+});
+
+test('clearing the valid-until date puts it back and other changes still save', async () => {
+  asFrontDesk();
+  catalog();
+  const { puts } = draftServer(draftFixture());
+  renderApp('/bills/inv1');
+  await screen.findByRole('heading', { name: 'Quotation V/QO/2627/0001', level: 1 });
+  const until = screen.getByLabelText(/Valid until/);
+  fireEvent.change(until, { target: { value: '' } });
+  expect(until).toHaveValue(''); // the field does not snap back while it is being edited
+  fireEvent.blur(until);
+  expect(until).toHaveValue('2026-11-27');
+  await userEvent.type(screen.getByLabelText(/Note on the bill/), 'Deliver by Friday');
+  await userEvent.tab();
+  await expect.poll(() => puts.length).toBe(1);
+  expect(puts[0]).toMatchObject({ notes: 'Deliver by Friday', validUntil: '2026-11-27' });
+});
+
+test('a valid-until date the server refuses is shown on the field', async () => {
+  asFrontDesk();
+  catalog();
+  server.use(
+    http.get('/v1/billing/invoices/inv1', () => HttpResponse.json({ invoice: draftFixture() })),
+    http.put('/v1/billing/invoices/inv1', () =>
+      HttpResponse.json(
+        { error: { code: 'VALIDATION_FAILED', message: 'Invalid', details: [{ path: 'validUntil', message: 'Valid until cannot be before the quotation date' }] } },
+        { status: 400 },
+      ),
+    ),
+  );
+  renderApp('/bills/inv1');
+  await screen.findByRole('heading', { name: 'Quotation V/QO/2627/0001', level: 1 });
+  const until = screen.getByLabelText(/Valid until/);
+  fireEvent.change(until, { target: { value: '2026-12-15' } });
+  fireEvent.blur(until);
+  expect(await screen.findByText('Valid until cannot be before the quotation date')).toBeInTheDocument();
 });
 
 test('Download quotation fetches the quotation PDF and saves it', async () => {
@@ -571,4 +630,49 @@ test('an issued bill names the quotation it came from', async () => {
   );
   renderApp('/bills/inv1');
   expect(await screen.findByText('From quotation V/QO/2627/0001')).toBeInTheDocument();
+});
+
+test('Download quotation saves a price just typed before it fetches the PDF', async () => {
+  asFrontDesk();
+  catalog();
+  const events = [];
+  let current = draftFixture();
+  server.use(
+    http.get('/v1/billing/invoices/inv1', () => HttpResponse.json({ invoice: current })),
+    http.put('/v1/billing/invoices/inv1', async ({ request }) => {
+      const { version, ...patch } = await request.json();
+      events.push('put started');
+      await new Promise((r) => setTimeout(r, 100));
+      current = draftFixture({ ...patch, version: version + 1 });
+      events.push('put done');
+      return HttpResponse.json({ invoice: current });
+    }),
+    http.get('/v1/billing/invoices/inv1/quotation.pdf', () => {
+      events.push('pdf');
+      return new HttpResponse('%PDF-1.4', { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="V-QO-2627-0001.pdf"' } });
+    }),
+  );
+  vi.spyOn(saver, 'save').mockImplementation(() => {});
+  renderApp('/bills/inv1');
+  await screen.findByRole('heading', { name: 'Quotation V/QO/2627/0001', level: 1 });
+  const price = within(lineCard(1)).getByLabelText('Price (₹)');
+  await userEvent.clear(price);
+  await userEvent.type(price, '3000');
+  await userEvent.click(screen.getByRole('button', { name: 'Download quotation' }));
+  await expect.poll(() => events).toEqual(['put started', 'put done', 'pdf']);
+});
+
+test('Download quotation refuses while a detail on the bill is wrong', async () => {
+  asFrontDesk();
+  catalog();
+  let fetched = false;
+  const { puts } = draftServer(draftFixture());
+  server.use(http.get('/v1/billing/invoices/inv1/quotation.pdf', () => { fetched = true; return new HttpResponse('%PDF-1.4'); }));
+  renderApp('/bills/inv1');
+  await screen.findByRole('heading', { name: 'Quotation V/QO/2627/0001', level: 1 });
+  await userEvent.type(within(lineCard(1)).getByLabelText('Discount'), '200'); // a discount with no reason
+  await userEvent.click(screen.getByRole('button', { name: 'Download quotation' }));
+  expect(await screen.findByText('Fix the highlighted details first')).toBeInTheDocument();
+  expect(fetched).toBe(false);
+  expect(puts).toHaveLength(0);
 });

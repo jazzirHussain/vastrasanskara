@@ -57,12 +57,20 @@ export function PdfLinkButton({ docId, name }) {
   );
 }
 
-/** "Download quotation" for a draft: the PDF is made on request and saved straight away. */
-export function QuotationDownload({ invoiceId }) {
+/**
+ * "Download quotation" for a draft: the PDF is made on request and saved straight away.
+ * `onBeforeDownload` saves the page's changes first; when it answers false nothing is fetched,
+ * so the PDF never shows figures other than the ones on screen.
+ */
+export function QuotationDownload({ invoiceId, onBeforeDownload }) {
   const [busy, setBusy] = useState(false);
   async function download() {
     setBusy(true);
     try {
+      if (onBeforeDownload && !(await onBeforeDownload())) {
+        tell('Fix the highlighted details first');
+        return;
+      }
       await downloadFile(quotationPdfUrl(invoiceId), { fallbackName: 'quotation.pdf' });
     } catch (error) {
       notifications.show({ color: 'red', message: billErrorMessage(error) });
