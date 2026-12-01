@@ -141,7 +141,7 @@ test('designers cannot take orders; GET /v1/designers lists active designers', a
   expect((await agent.get('/v1/designers')).body.items.map((d) => d.name)).toEqual(['Meera']);
   const { agent: designer } = await loginAs(app, { roles: ['designer'] });
   expect((await designer.post('/v1/orders').set('Idempotency-Key', 'd1').send(order())).status).toBe(403);
-  expect((await designer.get('/v1/designers')).status).toBe(403);
+  expect((await designer.get('/v1/designers')).status).toBe(200); // designers book appointments for anyone
   expect(take).toBeTruthy();
 });
 test('garment reference uploads: operations may upload; designers read only their own orders', async () => {

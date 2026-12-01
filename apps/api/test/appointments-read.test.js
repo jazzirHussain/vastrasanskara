@@ -77,17 +77,17 @@ test('cancelled appointments are left out of the day', async () => {
   expect(r.body.designers[0].appointments.map((x) => [x.time, x.status])).toEqual([['12:00', 'no_show']]);
 });
 
-test("a designer's day shows only their own column", async () => {
+test("a designer's day shows every designer, and can be narrowed to one", async () => {
   const { d1, d2, bookAt } = await setup();
   await bookAt('11:00');
   await bookAt('11:00', { designerId: String(d2.user._id) });
   const r = await d1.agent.get('/v1/appointments/day').query({ date: D });
   ok(r);
-  expect(r.body.designers.map((d) => [d.name, d.appointments.length])).toEqual([['Meera', 1]]);
-  const widened = await d1.agent.get('/v1/appointments/day').query({ date: D, designerId: String(d2.user._id) });
-  expect(widened.body.designers.map((d) => d.name)).toEqual(['Meera']);
+  expect(r.body.designers.map((d) => [d.name, d.appointments.length])).toEqual([['Meera', 1], ['Nila', 1]]);
+  const narrowed = await d1.agent.get('/v1/appointments/day').query({ date: D, designerId: String(d2.user._id) });
+  expect(narrowed.body.designers.map((d) => d.name)).toEqual(['Nila']);
   const list = await d1.agent.get('/v1/appointments').query({ designerId: String(d2.user._id) });
-  expect(list.body.items.map((a) => a.designer.name)).toEqual(['Meera']);
+  expect(list.body.items.map((a) => a.designer.name)).toEqual(['Nila']);
 });
 
 test('a customer\'s appointments include those booked while they were an enquiry', async () => {

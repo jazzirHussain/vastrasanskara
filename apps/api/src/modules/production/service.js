@@ -22,8 +22,8 @@ const { ObjectId } = mongoose.Types;
 
 // Inputs every event keeps as given (the rest comes from the production rules).
 const EVENT_FIELDS = ['workerIds', 'remarks', 'photoKeys', 'reason', 'resolution', 'chargeable', 'chargeAmount'];
-// Completing or skipping Materials ready uses the garment's materials.
-const USES_MATERIALS = ['complete', 'skip'];
+// Completing or skipping (or skipping past) Materials ready uses the garment's materials.
+const USES_MATERIALS = ['complete', 'skip', 'skip_to'];
 const stageLabel = (key) => STAGES.find((s) => s.key === key)?.label ?? key;
 
 /** Workers and vendor must be active ones of the branch; photos must be this branch's stage photos. */

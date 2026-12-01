@@ -169,3 +169,20 @@ test('business: the signature picker offers only PNG and JPEG, as the server acc
   const accepts = [...document.querySelectorAll('input[type="file"]')].map((i) => i.getAttribute('accept'));
   expect(accepts).toEqual(['image/png,image/jpeg,image/webp', 'image/png,image/jpeg']);
 });
+
+test('marketing: weekly goals save as marketingTargets, blank meaning no goal', async () => {
+  asAdmin(); withBranch(); let sent;
+  server.use(
+    http.get('/v1/settings', () => HttpResponse.json({ ...defaultSettings, marketingTargets: { posts: 4, reels: null, followersGained: null, viewsPerReel: null, leads: null } })),
+    http.put('/v1/settings', async ({ request }) => { sent = await request.json(); return HttpResponse.json({ ...defaultSettings, ...sent }); }),
+  );
+  renderApp('/settings');
+  await userEvent.click(await screen.findByRole('tab', { name: 'Marketing' }));
+  expect(screen.getByLabelText('Posts per week')).toHaveValue('4');
+  expect(screen.getByText(/a number with a goal waits until every account has sent its numbers/)).toBeInTheDocument();
+  await userEvent.clear(screen.getByLabelText('Posts per week'));
+  await userEvent.type(screen.getByLabelText('Leads per week'), '6');
+  await userEvent.type(screen.getByLabelText('Views per reel'), '1500');
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await expect.poll(() => sent?.marketingTargets).toEqual({ posts: null, reels: null, followersGained: null, viewsPerReel: 1500, leads: 6 });
+});

@@ -21,6 +21,8 @@ import { EnquiryPage } from './features/enquiries/EnquiryPage.jsx';
 import { NewEnquiryPage } from './features/enquiries/NewEnquiryPage.jsx';
 import { AppointmentsPage } from './features/appointments/AppointmentsPage.jsx';
 import { BookAppointmentPage } from './features/appointments/BookAppointmentPage.jsx';
+import { MarketingPage } from './features/marketing/MarketingPage.jsx';
+import { UploadWeek } from './features/marketing/UploadWeek.jsx';
 import { HomePage } from './features/home/HomePage.jsx';
 import { MetricPage } from './features/dashboard/MetricPage.jsx';
 import { ReportsPage } from './features/reports/ReportsPage.jsx';
@@ -96,6 +98,12 @@ export default function App() {
             <Route element={<RequirePermission permission="stock.view" />}>
               <Route path="/stock" element={<StockPage />} />
               <Route path="/stock/items/:id" element={<StockItemPage />} />
+            </Route>
+            <Route element={<RequirePermission permission="marketing.view" />}>
+              <Route path="/marketing" element={<MarketingPage />} />
+            </Route>
+            <Route element={<RequirePermission permission="marketing.write" />}>
+              <Route path="/marketing/upload" element={<UploadWeek />} />
             </Route>
             <Route element={<RequirePermission permission="workshop.manage" />}>
               <Route path="/workshop" element={<WorkshopPage />} />

@@ -146,6 +146,17 @@ test('skipping Materials ready also uses the materials', async () => {
   expect(await lineOf(g.id, silk)).toMatchObject({ used: 2000, state: 'used' });
 });
 
+test('skipping to a later stage from Materials ready uses the materials once', async () => {
+  const { ops, take, act } = await world();
+  const silk = await silkWith(ops, 10);
+  const [g] = await take([{ materials: [line(silk, 2000)] }]);
+  ok(await act([g], { action: 'skip_to', targetStage: 'tailors', reason: 'Cut from the roll already' }));
+  expect(await stored(silk.id)).toMatchObject({ onHand: 8000, reserved: 0 });
+  expect(await lineOf(g.id, silk)).toMatchObject({ used: 2000, state: 'used' });
+  expect(await movements(silk.id, 'consume')).toHaveLength(1);
+  expect((await garmentNow(ops, g)).currentStage).toBe('tailors');
+});
+
 test('a corrected quantity of nothing releases the line', async () => {
   const { ops, take, act } = await world();
   const silk = await silkWith(ops, 10);

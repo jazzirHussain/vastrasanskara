@@ -88,3 +88,10 @@ registerFilePurpose('import_file', {
   canWrite: (user) => user.permissions.has('imports.run'),
   canRead: async (user) => user.permissions.has('imports.run'),
 });
+// The marketing team's weekly sheet, uploaded by operations and admin.
+registerFilePurpose('marketing_sheet', {
+  allowedTypes: SPREADSHEET_TYPES,
+  maxBytes: IMPORT_MAX_BYTES,
+  canWrite: (user) => user.permissions.has('marketing.write'),
+  canRead: async (user) => user.permissions.has('marketing.write'),
+});

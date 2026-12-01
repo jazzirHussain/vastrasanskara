@@ -76,9 +76,10 @@ function csvRows(buffer) {
 
 /**
  * The file's header row and data rows: `{ headers, rows: [{ rowNo, cells }] }`, where `rowNo`
- * is the spreadsheet row number (the header is row 1). Blank rows are left out.
+ * is the spreadsheet row number (the header is row 1). Blank rows are left out. Headings with no
+ * rows under them are an error unless `allowNoRows`.
  */
-export async function readImportFile(buffer) {
+export async function readImportFile(buffer, { allowNoRows = false } = {}) {
   if (isOle(buffer)) throw unreadable(OLD_EXCEL);
   const all = isZip(buffer) ? await xlsxRows(buffer) : csvRows(buffer);
   const headerIndex = all.findIndex((r) => r.some((c) => !isBlankCell(c)));
@@ -93,7 +94,7 @@ export async function readImportFile(buffer) {
       throw new ImportFileError('IMPORT_TOO_MANY_ROWS', 'This file has more than 5,000 rows. Split it into smaller files.');
     }
   }
-  if (!rows.length) throw new ImportFileError('IMPORT_FILE_EMPTY', 'The file has no rows under the headings.');
+  if (!rows.length && !allowNoRows) throw new ImportFileError('IMPORT_FILE_EMPTY', 'The file has no rows under the headings.');
   return { headers, rows };
 }
 

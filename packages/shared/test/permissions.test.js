@@ -47,16 +47,15 @@ test('costing.view is admin only', () => {
   expect(can(['operations'], 'costing.view')).toBe(false);
   expect(can(['designer'], 'costing.view')).toBe(false);
 });
-test('enquiries and booking are for admin and operations', () => {
+test('enquiries and booking are for admin, operations and designers', () => {
   for (const p of ['enquiries.write', 'appointments.write']) {
     expect(can(['admin'], p)).toBe(true);
     expect(can(['operations'], p)).toBe(true);
-    expect(can(['designer'], p)).toBe(false);
+    expect(can(['designer'], p)).toBe(true);
   }
 });
-test('designers can see their own appointments only', () => {
+test('every role holds appointments.own', () => {
   for (const role of ['admin', 'operations', 'designer']) expect(can([role], 'appointments.own')).toBe(true);
-  expect(can(['designer'], 'appointments.write')).toBe(false);
 });
 test('designers only have stock.consume.own', () => {
   const mine = permissionsFor(['designer']);
@@ -70,4 +69,16 @@ test('imports.run is admin only', () => {
   expect(can(['admin'], 'imports.run')).toBe(true);
   expect(can(['operations'], 'imports.run')).toBe(false);
   expect(can(['designer'], 'imports.run')).toBe(false);
+});
+
+test('designers take appointments and enquiries but have no money or settings', () => {
+  for (const p of ['appointments.write', 'appointments.own', 'enquiries.write']) expect(can(['designer'], p)).toBe(true);
+  for (const p of ['money.view', 'settings.edit', 'orders.read.all', 'orders.write', 'customers.write']) expect(can(['designer'], p)).toBe(false);
+});
+test('marketing permissions are for admin and operations only', () => {
+  for (const p of ['marketing.view', 'marketing.write']) {
+    expect(can(['admin'], p)).toBe(true);
+    expect(can(['operations'], p)).toBe(true);
+    expect(can(['designer'], p)).toBe(false);
+  }
 });

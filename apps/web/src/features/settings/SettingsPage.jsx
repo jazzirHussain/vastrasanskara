@@ -6,6 +6,7 @@ import { AppointmentsTab } from './AppointmentsTab.jsx';
 import { BusinessTab } from './BusinessTab.jsx';
 import { ExpensesTab } from './ExpensesTab.jsx';
 import { GarmentTypesTab } from './GarmentTypesTab.jsx';
+import { MarketingTab } from './MarketingTab.jsx';
 import { MoneyTab } from './MoneyTab.jsx';
 import { NotificationsTab } from './NotificationsTab.jsx';
 import { NumberingTab } from './NumberingTab.jsx';
@@ -18,6 +19,7 @@ const SETTINGS_TABS = [
   ['garment-types', 'Garment types', GarmentTypesTab],
   ['production', 'Production', ProductionTab],
   ['appointments', 'Appointments', AppointmentsTab],
+  ['marketing', 'Marketing', MarketingTab],
   ['notifications', 'Notifications', NotificationsTab],
   ['numbering', 'Numbering', NumberingTab],
 ];

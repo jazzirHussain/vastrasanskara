@@ -9,6 +9,7 @@ import {
   isNearlyReady,
   isPickupAtRisk,
   nextStage,
+  skipToTargets,
   workingStage,
 } from '../src/production.js';
 
@@ -158,6 +159,7 @@ test('allowedActions matches what applyStageAction accepts', () => {
     reason: 'x',
     vendorId: 'v1',
     dueBackDate: TODAY,
+    targetStage: skipToTargets(g)[0],
     reworkStage: 'materials_ready',
     stage: ['alteration', 'picked_up', 'rejected'].includes(action) ? g.currentStage : workingStage(g),
   });
@@ -205,4 +207,55 @@ test('imported is never offered as an action', () => {
     expect(allowedActions(g)).not.toContain('imported');
   }
   expect(codeOf(() => apply(garment(), { action: 'imported' }))).toBe('ACTION_NOT_ALLOWED');
+});
+
+test('skip_to skips each stage up to the target and works the target', () => {
+  const g = garment({ currentStage: 'pattern_making', stagePlan: plan({}, ['handwork']) });
+  const { changes, event } = apply(g, { action: 'skip_to', targetStage: 'tailors', reason: 'Plain blouse' });
+  expect(changes).toEqual({
+    currentStage: 'tailors',
+    stageState: 'pending',
+    skipMany: [
+      { stage: 'pattern_making', reason: 'Plain blouse' },
+      { stage: 'quality_check', reason: 'Plain blouse' },
+      { stage: 'masters_cutting', reason: 'Plain blouse' },
+    ],
+  });
+  expect(event).toEqual({
+    stage: 'pattern_making',
+    action: 'skip_to',
+    targetStage: 'tailors',
+    skippedStages: ['pattern_making', 'quality_check', 'masters_cutting'],
+  });
+});
+
+test('skip_to from a new garment starts at materials ready; to ready for pickup makes it ready', () => {
+  const { changes, event } = apply(garment(), { action: 'skip_to', targetStage: 'ready_for_pickup', reason: 'Alteration only' });
+  expect(changes).toMatchObject({ currentStage: 'ready_for_pickup', stageState: 'pending', status: 'ready', readyDate: TODAY });
+  expect(changes.skipMany.map((s) => s.stage)).toEqual(['materials_ready', 'pattern_making', 'handwork', 'quality_check', 'masters_cutting', 'tailors', 'trials_fittings', 'finishing', 'branding', 'final_qc', 'packaging']);
+  expect(event.stage).toBe('materials_ready');
+});
+
+test('skip_to targets are later stages that were not skipped, up to ready for pickup', () => {
+  expect(skipToTargets(garment({ currentStage: 'branding', stagePlan: plan({}, ['final_qc']) }))).toEqual(['packaging', 'ready_for_pickup']);
+  expect(skipToTargets(garment({ currentStage: 'packaging' }))).toEqual(['ready_for_pickup']);
+  expect(skipToTargets(garment({ currentStage: 'ready_for_pickup', status: 'ready' }))).toEqual([]);
+  expect(skipToTargets(garment())[0]).toBe('pattern_making');
+});
+
+test('skip_to refuses a target that is not a later, unskipped stage', () => {
+  const g = garment({ currentStage: 'handwork', stagePlan: plan({}, ['tailors']) });
+  for (const targetStage of ['handwork', 'pattern_making', 'tailors', 'picked_up', 'order_taken', 'nowhere', undefined]) {
+    expect(codeOf(() => apply(g, { action: 'skip_to', targetStage, reason: 'x' }))).toBe('SKIP_TARGET_INVALID');
+  }
+});
+
+test('skip_to is refused where a single skip is', () => {
+  const input = { action: 'skip_to', targetStage: 'tailors', reason: 'x' };
+  expect(codeOf(() => apply(garment({ currentStage: 'handwork', stageState: 'with_vendor' }), input))).toBe('WITH_VENDOR');
+  for (const status of ['ready', 'picked_up', 'rejected']) {
+    expect(codeOf(() => apply(garment({ currentStage: 'handwork', status }), input))).toBe('ACTION_NOT_ALLOWED');
+  }
+  expect(allowedActions(garment({ currentStage: 'handwork' }))).toContain('skip_to');
+  expect(allowedActions(garment({ currentStage: 'handwork', stageState: 'with_vendor' }))).not.toContain('skip_to');
 });

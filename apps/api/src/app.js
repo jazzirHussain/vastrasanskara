@@ -29,6 +29,7 @@ import { billingRouter, integrityRouter } from './modules/billing/routes.js';
 import { expensesRouter } from './modules/expenses/routes.js';
 import { stockRouter } from './modules/stock/routes.js';
 import { costingRouter } from './modules/costing/routes.js';
+import { marketingRouter } from './modules/marketing/routes.js';
 import { enquiriesRouter } from './modules/enquiries/routes.js';
 import { appointmentsRouter } from './modules/appointments/routes.js';
 import { dashboardRouter } from './modules/dashboard/routes.js';
@@ -87,6 +88,7 @@ export function createApp({ config, storage = createStorage(config), mount, logg
   app.use('/v1/stock', stockRouter(storage));
   app.use('/v1/costing', costingRouter());
   app.use('/v1/enquiries', enquiriesRouter());
+  app.use('/v1/marketing', marketingRouter(storage));
   app.use('/v1/appointments', appointmentsRouter());
   app.use('/v1/dashboard', dashboardRouter());
   app.use('/v1/reports', reportsRouter(storage));

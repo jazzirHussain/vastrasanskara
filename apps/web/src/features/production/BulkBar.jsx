@@ -5,7 +5,7 @@ import { StageActionDialog } from '../orders/StageActionDialog.jsx';
 import { actionLabel, actionsFor, primaryAction } from '../orders/stageSteps.js';
 
 // One garment at a time, as the API requires.
-const SINGLE = new Set(['alteration', 'rejected']);
+const SINGLE = new Set(['alteration', 'rejected', 'skip_to']);
 
 /** The steps every selected row allows (rows are on active orders). */
 function commonActions(rows, can) {

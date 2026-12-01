@@ -34,6 +34,8 @@ export const PERMISSIONS = Object.freeze({
   APPOINTMENTS_WRITE: 'appointments.write',
   APPOINTMENTS_OWN: 'appointments.own',
   IMPORTS_RUN: 'imports.run',
+  MARKETING_VIEW: 'marketing.view',
+  MARKETING_WRITE: 'marketing.write',
 });
 
 const ALL = Object.values(PERMISSIONS);
@@ -63,6 +65,8 @@ export const ROLE_PERMISSIONS = Object.freeze({
     P.MEASUREMENTS_WRITE,
     P.CUSTOMERS_READ,
     P.STOCK_CONSUME_OWN,
+    P.ENQUIRIES_WRITE,
+    P.APPOINTMENTS_WRITE,
     P.APPOINTMENTS_OWN,
   ]),
 });

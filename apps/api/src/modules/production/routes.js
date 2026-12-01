@@ -29,6 +29,8 @@ function toEventJson(e, names, user) {
     dueBackDate: e.dueBackDate ?? null,
     readyBy: e.readyBy ?? null,
     reworkStage: e.reworkStage ?? null,
+    targetStage: e.targetStage ?? null,
+    skippedStages: [...(e.skippedStages ?? [])],
     reason: e.reason ?? null,
     resolution: e.resolution ?? null,
     chargeable: Boolean(e.chargeable),

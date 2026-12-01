@@ -39,6 +39,60 @@ test('skip records the reason on the plan', async () => {
   expect(detail.garments[0].stagePlan.find((s) => s.stage === 'materials_ready')).toMatchObject({ skipped: true, skipReason: 'Fabric from client' });
 });
 
+test('skip to jumps several stages in one event, marking each skipped with the reason', async () => {
+  const { d1, ops, take } = await world();
+  const order = await take();
+  const at = await advanceTo(d1, order.garments[0], 'pattern_making');
+  const g = await act(d1, at, { action: 'skip_to', targetStage: 'tailors', reason: 'Plain blouse' });
+  expect(g).toMatchObject({ currentStage: 'tailors', stageState: 'pending', status: 'in_progress' });
+  const detail = (await ops.agent.get(`/v1/orders/${order.id}`)).body;
+  const plan = detail.garments[0].stagePlan;
+  for (const stage of ['pattern_making', 'handwork', 'quality_check', 'masters_cutting']) {
+    expect(plan.find((s) => s.stage === stage)).toMatchObject({ skipped: true, skipReason: 'Plain blouse' });
+  }
+  expect(plan.find((s) => s.stage === 'tailors').skipped).toBeFalsy();
+  const events = await history(d1, g);
+  expect(events.map((e) => [e.stage, e.action])).toEqual([['materials_ready', 'complete'], ['pattern_making', 'skip_to']]);
+  expect(events.at(-1)).toMatchObject({
+    reason: 'Plain blouse',
+    targetStage: 'tailors',
+    skippedStages: ['pattern_making', 'handwork', 'quality_check', 'masters_cutting'],
+  });
+  expect(await StageEvent.countDocuments({ action: 'skip_to' })).toBe(1);
+});
+
+test('skip to ready for pickup makes the garment ready', async () => {
+  const { d1, take } = await world();
+  const g = await act(d1, (await take()).garments[0], { action: 'skip_to', targetStage: 'ready_for_pickup', reason: 'Alteration only' });
+  expect(g).toMatchObject({ currentStage: 'ready_for_pickup', status: 'ready', readyDate: today() });
+});
+
+test('skip to is refused for a bad target, a vendor, a hold, and applies nothing', async () => {
+  const { d1, ops, vendor, take } = await world();
+  const order = await take();
+  const g = await advanceTo(d1, order.garments[0], 'handwork');
+  for (const targetStage of ['handwork', 'pattern_making', 'picked_up']) {
+    const r = await send(d1, [g], { action: 'skip_to', targetStage, reason: 'x' });
+    expect([r.status, r.body.error.code]).toEqual([422, 'SKIP_TARGET_INVALID']);
+  }
+  const away = await act(d1, g, { action: 'sent_to_vendor', vendorId: vendor.id, dueBackDate: addDaysYmd(today(), 5) });
+  const r = await send(d1, [away], { action: 'skip_to', targetStage: 'tailors', reason: 'x' });
+  expect(r.body.error.code).toBe('WITH_VENDOR');
+  const back = await act(d1, away, { action: 'returned_from_vendor' });
+  const planBefore = (await ops.agent.get(`/v1/orders/${order.id}`)).body.garments[0].stagePlan;
+  await ops.agent.post(`/v1/orders/${order.id}/hold`).send({ version: order.version, reason: 'Client travelling' });
+  const held = await send(d1, [back], { action: 'skip_to', targetStage: 'tailors', reason: 'x' });
+  expect([held.status, held.body.error.code]).toEqual([422, 'INVALID_STATUS']);
+  expect((await ops.agent.get(`/v1/orders/${order.id}`)).body.garments[0].stagePlan).toEqual(planBefore);
+  expect(await StageEvent.countDocuments({ action: 'skip_to' })).toBe(0);
+});
+
+test("a designer cannot skip to on another designer's garment", async () => {
+  const { d2, take } = await world();
+  const [garment] = (await take()).garments;
+  expect((await send(d2, [garment], { action: 'skip_to', targetStage: 'tailors', reason: 'x' })).status).toBe(404);
+});
+
 test('QC fail sends the garment back for rework', async () => {
   const { d1, take } = await world();
   const atQc = await advanceTo(d1, (await take()).garments[0], 'quality_check');

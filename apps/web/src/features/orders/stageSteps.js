@@ -1,7 +1,7 @@
 // What a user may do next with a garment, and how each step is named. The rules come from
 // the shared production module, so the app offers exactly what the API accepts.
 import { WORK_STAGES } from '@vs/shared/planning.js';
-import { allowedActions, workingStage } from '@vs/shared/production.js';
+import { allowedActions, skipToTargets, workingStage } from '@vs/shared/production.js';
 import { STAGES, stageIndex } from '@vs/shared/stages.js';
 
 export const stageName = (key) => STAGES.find((s) => s.key === key)?.label ?? key;
@@ -19,6 +19,7 @@ export function actionLabel(action, garment) {
     complete: `Mark ${stage} done`,
     qc_pass: `Mark ${stage} done`,
     skip: `Skip ${stage}`,
+    skip_to: 'Skip to…',
     qc_fail: 'QC failed',
     sent_to_vendor: 'Send to vendor',
     returned_from_vendor: 'Back from vendor',
@@ -46,6 +47,9 @@ const PRIMARY = ['returned_from_vendor', 'complete', 'qc_pass', 'picked_up'];
 
 /** The natural next step, shown as the main button. */
 export const primaryAction = (actions) => PRIMARY.find((a) => actions.includes(a)) ?? null;
+
+/** Stages a skip-to can jump to: later work stages that were not skipped, and Ready for pickup. */
+export { skipToTargets };
 
 /** Stages a rework can return the garment to: earlier work stages that were not skipped. */
 export function reworkTargets(garment) {

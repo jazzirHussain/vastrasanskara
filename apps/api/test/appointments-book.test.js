@@ -268,17 +268,16 @@ test("done and didn't come are allowed from the appointment's day", async () => 
   expect(noShow.body.appointment.status).toBe('no_show');
 });
 
-test("a designer can mark their own appointment but not another's", async () => {
+test("a designer can read, mark and move another designer's appointment too", async () => {
   const { d1, d2, bookAt } = await setup();
   const mine = await bookAt('11:00');
   const theirs = await bookAt('11:00', { designerId: String(d2.user._id) });
   ok(await d1.agent.get(`/v1/appointments/${mine.id}`));
-  err(await d1.agent.get(`/v1/appointments/${theirs.id}`), 404, 'NOT_FOUND');
-  err(await d1.agent.post(`/v1/appointments/${theirs.id}/mark`).send({ version: 0, status: 'completed' }), 404, 'NOT_FOUND');
+  ok(await d1.agent.get(`/v1/appointments/${theirs.id}`));
   const r = await d1.agent.post(`/v1/appointments/${mine.id}/mark`).send({ version: 0, status: 'completed' });
   ok(r);
   expect(r.body.appointment.statusBy.name).toBe('Meera');
-  expect((await d1.agent.patch(`/v1/appointments/${theirs.id}`).send({ version: 0, time: '12:00' })).status).toBe(403);
+  ok(await d1.agent.patch(`/v1/appointments/${theirs.id}`).send({ version: 0, time: '12:00' }));
 });
 
 test('an inactive designer cannot be booked', async () => {

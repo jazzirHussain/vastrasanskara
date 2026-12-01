@@ -2,7 +2,7 @@
 // follows. Pure, so the API decides with it and the web offers only what the API will accept.
 import { addDaysYmd } from './fy.js';
 import { WORK_STAGES } from './planning.js';
-import { STAGE_KEYS, stageIndex } from './stages.js';
+import { STAGE_KEYS, STAGES, stageIndex } from './stages.js';
 
 export const QC_STAGES = Object.freeze(['quality_check', 'final_qc']);
 
@@ -10,6 +10,7 @@ export const ACTIONS = Object.freeze([
   'start',
   'complete',
   'skip',
+  'skip_to',
   'qc_pass',
   'qc_fail',
   'sent_to_vendor',
@@ -46,6 +47,16 @@ export function nextStage(garment, fromStage) {
     if (stage === 'ready_for_pickup' || !planEntry(garment, stage)?.skipped) return stage;
   }
   return 'ready_for_pickup';
+}
+
+/**
+ * The stages a garment can skip to: the work stages after the one it is working on, and Ready
+ * for pickup, leaving out stages already skipped. Which garments may skip at all is
+ * `allowedActions`' say.
+ */
+export function skipToTargets(garment) {
+  const working = stageIndex(workingStage(garment));
+  return [...WORK_STAGES, 'ready_for_pickup'].filter((s) => stageIndex(s) > working && (s === 'ready_for_pickup' || !planEntry(garment, s)?.skipped));
 }
 
 /** Late: the working stage is past its planned date, or the garment is past due and not ready. */
@@ -98,12 +109,13 @@ export function applyStageAction(garment, input, { today }) {
 
   const inProgress = garment.status === 'in_progress';
   const event = { stage, action };
-  const advance = () => {
-    const next = nextStage(garment, working);
-    return next === 'ready_for_pickup'
+  const moveTo = (next) =>
+    next === 'ready_for_pickup'
       ? { currentStage: next, stageState: 'pending', status: 'ready', readyDate: today }
       : { currentStage: next, stageState: 'pending' };
-  };
+  const advance = () => moveTo(nextStage(garment, working));
+  // The one rule for skipping a stage, for a single skip and for each stage a skip_to passes.
+  const skippable = (stageToSkip) => inProgress && isWorkStage(stageToSkip);
 
   switch (action) {
     case 'start':
@@ -116,8 +128,24 @@ export function applyStageAction(garment, input, { today }) {
       if (!inProgress || !isQcStage(working)) notAllowed();
       return { changes: advance(), event };
     case 'skip':
-      if (!inProgress || !isWorkStage(working)) notAllowed();
+      if (!skippable(working)) notAllowed();
       return { changes: { ...advance(), skip: { stage: working, reason: input.reason } }, event };
+    case 'skip_to': {
+      const { targetStage } = input;
+      const skipMany = [];
+      let at = working;
+      if (!skippable(at)) notAllowed();
+      if (!skipToTargets(garment).includes(targetStage)) fail('SKIP_TARGET_INVALID', 'Choose a later stage that was not skipped');
+      while (at !== targetStage) {
+        if (!skippable(at)) fail('ACTION_NOT_ALLOWED', `${STAGES.find((s) => s.key === at).label} cannot be skipped`);
+        skipMany.push({ stage: at, reason: input.reason });
+        at = nextStage(garment, at);
+      }
+      return {
+        changes: { ...moveTo(targetStage), skipMany },
+        event: { ...event, targetStage, skippedStages: skipMany.map((s) => s.stage) },
+      };
+    }
     case 'qc_fail':
     case 'rework': {
       const allowed =
@@ -184,6 +212,7 @@ export function allowedActions(garment) {
     action,
     stage: AT_CURRENT.has(action) ? garment.currentStage : workingStage(garment),
     reason: '-',
+    targetStage: skipToTargets(garment)[0],
     vendorId: '-',
     dueBackDate: '9999-12-31',
     reworkStage: firstReworkTarget(garment),

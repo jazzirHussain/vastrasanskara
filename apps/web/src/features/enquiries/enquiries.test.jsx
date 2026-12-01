@@ -168,11 +168,28 @@ test('the enquiry page shows the details and the log, newest first', async () =>
   ]);
 });
 
-test('designers have no Enquiries menu and are sent away from /enquiries', async () => {
+test('designers add enquiries without a budget field', async () => {
   asDesigner();
+  enquiriesAre({ one: enquiryFixture({ budget: undefined }) });
+  renderApp('/enquiries/new');
+  expect(await screen.findByLabelText('Phone')).toBeInTheDocument();
+  expect(screen.queryByLabelText('Budget (rough)')).toBeNull();
+});
+
+test('a designer sees an enquiry without budget or convert button', async () => {
+  asDesigner();
+  enquiriesAre({ one: enquiryFixture({ budget: undefined }) });
+  renderApp('/enquiries/e1');
+  expect((await screen.findAllByRole('link', { name: 'Book appointment' })).length).toBeGreaterThan(0);
+  expect(screen.queryByText('Budget (rough)')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Convert to order' })).toBeNull();
+});
+
+test('designers find Enquiries in the menu', async () => {
+  asDesigner();
+  enquiriesAre();
   renderApp('/enquiries');
-  expect(await screen.findByText('You do not have access to this.')).toBeInTheDocument();
-  expect(screen.queryByRole('link', { name: 'Enquiries' })).toBeNull();
+  expect((await screen.findAllByRole('link', { name: 'Enquiries' })).length).toBeGreaterThan(0);
 });
 
 test('front desk finds Enquiries in the menu', async () => {

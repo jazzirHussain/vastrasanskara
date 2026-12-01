@@ -13,6 +13,7 @@ import { useDashboard, useHomeFilters } from './dashboardApi.js';
 import { CalendarTile } from './tiles/CalendarTile.jsx';
 import { EnquiriesTile } from './tiles/EnquiriesTile.jsx';
 import { ExpensesTile } from './tiles/ExpensesTile.jsx';
+import { MarketingTile } from './tiles/MarketingTile.jsx';
 import { MoneyTile } from './tiles/MoneyTile.jsx';
 import { PickupsTile } from './tiles/PickupsTile.jsx';
 import { ProductionTile } from './tiles/ProductionTile.jsx';
@@ -109,6 +110,7 @@ export function DashboardPage() {
               const Tile = TILES[t];
               return <Tile key={t} tile={data.tiles[t]} filters={filters} />;
             })}
+            {can('marketing.view') && <MarketingTile />}
           </SimpleGrid>
         </>
       )}

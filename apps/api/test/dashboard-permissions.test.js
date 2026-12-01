@@ -49,7 +49,7 @@ test('designers never receive a money field anywhere on Home', async () => {
   }
 });
 
-test('designers see only their own garments, appointments and on-time rate', async () => {
+test('designers see only their own garments and on-time rate', async () => {
   const w = await dashboardWorld();
   const own = new Set((await Order.find({ designerId: w.d1.user._id }, { _id: 1 }).lean()).map((o) => String(o._id)));
   const home = await get(w.d1, '/v1/dashboard');
@@ -57,7 +57,6 @@ test('designers see only their own garments, appointments and on-time rate', asy
     const { items } = await get(w.d1, `/v1/dashboard/metrics/${id}/rows`, { limit: 100 });
     for (const row of items) expect(own.has(row.link.split('/').pop()), `${id} ${row.link}`).toBe(true);
   }
-  expect(home.tiles.calendar.metrics.appointments_today.breakdown.map((d) => d.key)).toEqual([String(w.d1.user._id)]);
   expect(home.tiles.key_numbers.metrics.on_time).toMatchObject({ count: 1, onTime: 1 });
   const theirs = await Garment.countDocuments({ orderId: { $nin: [...own] } });
   expect(theirs).toBeGreaterThan(0);
