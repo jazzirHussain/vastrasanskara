@@ -10,7 +10,7 @@ import { MoneyTab } from './MoneyTab.jsx';
 import { NotificationsTab } from './NotificationsTab.jsx';
 import { NumberingTab } from './NumberingTab.jsx';
 import { ProductionTab } from './ProductionTab.jsx';
-import { useBranch, useSaveSettings, useSettings } from './settingsApi.js';
+import { useBranch, useSaveSettings, useSettings, withBranchDefaults } from './settingsApi.js';
 
 const SETTINGS_TABS = [
   ['money', 'Money', MoneyTab],
@@ -46,7 +46,7 @@ function SettingsForm({ settings, branch }) {
   const [values, setValues] = useState(settings);
   const [saved, setSaved] = useState(settings);
   const [noChanges, setNoChanges] = useState(false);
-  const [branchDraft, setBranchDraft] = useState(branch);
+  const [branchDraft, setBranchDraft] = useState(() => withBranchDefaults(branch));
   const saveSettings = useSaveSettings();
   const errors = fieldErrors(saveSettings.error);
 
@@ -87,7 +87,7 @@ function SettingsForm({ settings, branch }) {
             )}
             {saveSettings.isSuccess && <Alert color="green">Settings saved.</Alert>}
             {noChanges && <Alert color="gray">No changes to save.</Alert>}
-            <TabComponent values={values} set={set} errors={errors} />
+            <TabComponent values={values} set={set} errors={errors} branchDraft={branchDraft} setBranchDraft={setBranchDraft} />
             <Group justify="flex-end">
               <Button
                 loading={saveSettings.isPending}

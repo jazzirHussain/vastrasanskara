@@ -1,5 +1,7 @@
-import { NumberInput, SimpleGrid, Stack, Text } from '@mantine/core';
+import { Alert, Button, Group, NumberInput, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core';
 import { financialYear } from '@vs/shared/fy.js';
+import { fieldErrors } from '../../lib/fieldErrors.js';
+import { useSaveBranch } from './settingsApi.js';
 
 const DOC_TYPES = [
   ['invoice', 'Invoice'],
@@ -12,7 +14,9 @@ const DOC_TYPES = [
 ];
 
 /** First number of each document series for the current financial year (e.g. continuing from paper). */
-export function NumberingTab({ values, set, errors }) {
+export function NumberingTab({ values, set, errors, branchDraft, setBranchDraft }) {
+  const saveBranch = useSaveBranch();
+  const branchErrors = fieldErrors(saveBranch.error);
   const fy = financialYear(new Date());
   const series = values.numberSeries;
 
@@ -46,6 +50,42 @@ export function NumberingTab({ values, set, errors }) {
           );
         })}
       </SimpleGrid>
+
+      {branchDraft && (
+        <>
+          <Title order={4}>Quotation numbers</Title>
+          {saveBranch.error && <Alert color="red">{saveBranch.error.message}</Alert>}
+          {saveBranch.isSuccess && <Alert color="green">Quotation prefix saved.</Alert>}
+          <TextInput
+            label="Quotation prefix"
+            description="Up to 6 letters, digits, / or -"
+            value={branchDraft.prefixes.quotation}
+            onChange={(e) => {
+              const quotation = e.currentTarget.value.toUpperCase();
+              setBranchDraft((d) => ({ ...d, prefixes: { ...d.prefixes, quotation } }));
+            }}
+            error={branchErrors['prefixes.quotation']}
+          />
+          <Group>
+            <Button
+              variant="light"
+              loading={saveBranch.isPending}
+              onClick={() => {
+                const { id: _id, ...branch } = branchDraft;
+                saveBranch.mutate({
+                  ...branch,
+                  gstin: branch.gstin === '' ? null : branch.gstin,
+                  phone: branch.phone === '' ? null : branch.phone,
+                  email: branch.email === '' ? null : branch.email,
+                  pan: branch.pan === '' ? null : branch.pan,
+                });
+              }}
+            >
+              Save quotation prefix
+            </Button>
+          </Group>
+        </>
+      )}
     </Stack>
   );
 }

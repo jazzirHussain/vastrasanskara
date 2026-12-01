@@ -31,6 +31,15 @@ export function MoneyTab({ values, set, errors }) {
         error={errors.billDueDays}
       />
       <NumberInput
+        label="Quotation valid for (days)"
+        min={1}
+        max={90}
+        allowDecimal={false}
+        value={values.quotationValidityDays}
+        onChange={(v) => set('quotationValidityDays', v)}
+        error={errors.quotationValidityDays}
+      />
+      <NumberInput
         label="B2CL threshold (₹)"
         description="Inter-state invoices to unregistered buyers above this are reported as B2CL"
         min={0}

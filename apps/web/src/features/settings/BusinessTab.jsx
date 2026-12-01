@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, FileInput, Group, Image, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Button, FileInput, Group, Image, SimpleGrid, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { fieldErrors } from '../../lib/fieldErrors.js';
 import { uploadFile } from '../../lib/upload.js';
 import { useFileUrl, useSaveBranch } from './settingsApi.js';
@@ -20,6 +20,9 @@ const blankToNull = (value) => (value === '' ? null : value);
 export function BusinessTab({ draft, setDraft }) {
   const saveBranch = useSaveBranch();
   const logoUrl = useFileUrl(draft.logoKey);
+  const signatureUrl = useFileUrl(draft.signatureKey);
+  const [signatureError, setSignatureError] = useState(null);
+  const [signing, setSigning] = useState(false);
   const [uploadError, setUploadError] = useState(null);
   const [uploading, setUploading] = useState(false);
   const errors = fieldErrors(saveBranch.error);
@@ -52,6 +55,25 @@ export function BusinessTab({ draft, setDraft }) {
     }
   }
 
+  const setBank = (field) => (event) => {
+    const { value } = event.currentTarget;
+    setDraft((d) => ({ ...d, bank: { ...d.bank, [field]: value } }));
+  };
+
+  async function handleSignature(file) {
+    if (!file) return;
+    setSignatureError(null);
+    setSigning(true);
+    try {
+      const signatureKey = await uploadFile(file, 'branch_signature');
+      setDraft((d) => ({ ...d, signatureKey }));
+    } catch (err) {
+      setSignatureError(err.message);
+    } finally {
+      setSigning(false);
+    }
+  }
+
   function handleSave() {
     const { id: _id, ...branch } = draft;
     saveBranch.mutate({
@@ -59,6 +81,8 @@ export function BusinessTab({ draft, setDraft }) {
       gstin: blankToNull(branch.gstin ?? ''),
       phone: blankToNull(branch.phone ?? ''),
       email: blankToNull(branch.email ?? ''),
+      pan: blankToNull(branch.pan ?? ''),
+      signatureKey: branch.signatureKey ?? null,
     });
   }
 
@@ -115,6 +139,59 @@ export function BusinessTab({ draft, setDraft }) {
         />
       </Group>
       {draft.logoKey && !logoUrl.data && <Text size="sm">New logo uploaded — save to use it.</Text>}
+
+      <Title order={4}>Signature</Title>
+      <Group align="flex-end">
+        {signatureUrl.data?.url && (
+          <Image src={signatureUrl.data.url} alt="Authorised signature" h={64} w="auto" fit="contain" />
+        )}
+        <FileInput
+          label="Upload signature"
+          accept="image/png,image/jpeg,image/webp"
+          placeholder="Choose an image"
+          onChange={handleSignature}
+          disabled={signing}
+          error={signatureError}
+        />
+      </Group>
+      {draft.signatureKey && !signatureUrl.data && <Text size="sm">New signature uploaded — save to use it.</Text>}
+
+      <Title order={4}>PAN & bank details</Title>
+      <SimpleGrid cols={{ base: 1, sm: 2 }}>
+        <TextInput
+          label="PAN"
+          value={draft.pan ?? ''}
+          onChange={(e) => {
+            const pan = e.currentTarget.value.toUpperCase();
+            setDraft((d) => ({ ...d, pan }));
+          }}
+          error={errors.pan}
+        />
+        <span />
+        <TextInput label="Account name" value={draft.bank.accountName} onChange={setBank('accountName')} error={errors['bank.accountName']} />
+        <TextInput label="Account number" value={draft.bank.accountNumber} onChange={setBank('accountNumber')} error={errors['bank.accountNumber']} />
+        <TextInput
+          label="IFSC"
+          value={draft.bank.ifsc}
+          onChange={(e) => {
+            const ifsc = e.currentTarget.value.toUpperCase();
+            setDraft((d) => ({ ...d, bank: { ...d.bank, ifsc } }));
+          }}
+          error={errors['bank.ifsc']}
+        />
+        <TextInput label="Bank name" value={draft.bank.bankName} onChange={setBank('bankName')} error={errors['bank.bankName']} />
+      </SimpleGrid>
+
+      <Title order={4}>Invoice terms</Title>
+      <Textarea
+        label="Terms & conditions"
+        description="Printed on bills and quotations; one point per line"
+        autosize
+        minRows={3}
+        value={draft.invoiceTerms}
+        onChange={set('invoiceTerms')}
+        error={errors.invoiceTerms}
+      />
 
       <Title order={4}>Document number prefixes</Title>
       <SimpleGrid cols={{ base: 1, sm: 3 }}>

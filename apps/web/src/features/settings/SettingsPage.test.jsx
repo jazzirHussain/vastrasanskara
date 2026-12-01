@@ -86,3 +86,63 @@ test('the appointments tab sets the opening time', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   await expect.poll(() => sent?.openingTime).toBe('09:30');
 });
+test('business: PAN, bank details and terms save to /v1/branch', async () => {
+  asAdmin(); withBranch(); let sent;
+  server.use(http.put('/v1/branch', async ({ request }) => { sent = await request.json(); return HttpResponse.json({ ...defaultBranch, ...sent }); }));
+  renderApp('/settings');
+  await userEvent.type(await screen.findByLabelText('PAN'), 'bybpr1438k');
+  await userEvent.type(screen.getByLabelText('Account name'), 'Vastra Sanskara');
+  await userEvent.type(screen.getByLabelText('Account number'), '123456789012');
+  await userEvent.type(screen.getByLabelText('IFSC'), 'hdfc0001234');
+  await userEvent.type(screen.getByLabelText('Bank name'), 'HDFC Bank');
+  const terms = screen.getByLabelText('Terms & conditions');
+  expect(terms).toHaveValue('1. Goods once sold will not be taken back or exchanged\n2. All disputes are subject to Karnataka jurisdiction only');
+  await userEvent.clear(terms); await userEvent.type(terms, 'Pay on time');
+  await userEvent.click(screen.getByRole('button', { name: 'Save business details' }));
+  await expect.poll(() => sent?.pan).toBe('BYBPR1438K');
+  expect(sent.bank).toEqual({ accountName: 'Vastra Sanskara', accountNumber: '123456789012', ifsc: 'HDFC0001234', bankName: 'HDFC Bank' });
+  expect(sent.invoiceTerms).toBe('Pay on time');
+  expect(sent.prefixes.quotation).toBe('V/QO');
+});
+test('business: an invalid IFSC shows the API field error', async () => {
+  asAdmin(); withBranch();
+  server.use(http.put('/v1/branch', () => HttpResponse.json({ error: { code: 'VALIDATION_FAILED', details: [{ path: 'bank.ifsc', message: 'Invalid IFSC' }] } }, { status: 400 })));
+  renderApp('/settings');
+  await userEvent.type(await screen.findByLabelText('IFSC'), 'bad');
+  await userEvent.click(screen.getByRole('button', { name: 'Save business details' }));
+  expect(await screen.findByText('Invalid IFSC')).toBeInTheDocument();
+});
+test('business: a saved signature key is sent back and an old branch gets no null bank', async () => {
+  asAdmin();
+  server.use(http.get('/v1/settings', () => HttpResponse.json(defaultSettings)),
+             http.get('/v1/branch', () => HttpResponse.json({ ...defaultBranch, signatureKey: 'sig/1.png', bank: { accountName: 'A', accountNumber: '123456', ifsc: '', bankName: '' } })));
+  let sent;
+  server.use(http.put('/v1/branch', async ({ request }) => { sent = await request.json(); return HttpResponse.json({ ...defaultBranch, ...sent }); }));
+  renderApp('/settings');
+  expect(await screen.findByLabelText('Account name')).toHaveValue('A');
+  expect(screen.getByLabelText('Upload signature')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Save business details' }));
+  await expect.poll(() => sent?.signatureKey).toBe('sig/1.png');
+});
+test('numbering: the quotation prefix saves under prefixes.quotation', async () => {
+  asAdmin(); withBranch(); let sent;
+  server.use(http.put('/v1/branch', async ({ request }) => { sent = await request.json(); return HttpResponse.json({ ...defaultBranch, ...sent }); }));
+  renderApp('/settings');
+  await userEvent.click(await screen.findByRole('tab', { name: 'Numbering' }));
+  const input = screen.getByLabelText('Quotation prefix');
+  expect(input).toHaveValue('V/QO');
+  await userEvent.clear(input); await userEvent.type(input, 'QT');
+  await userEvent.click(screen.getByRole('button', { name: 'Save quotation prefix' }));
+  await expect.poll(() => sent?.prefixes.quotation).toBe('QT');
+});
+test('money: quotation validity days save to settings', async () => {
+  asAdmin(); withBranch(); let sent;
+  server.use(http.put('/v1/settings', async ({ request }) => { sent = await request.json(); return HttpResponse.json({ ...defaultSettings, ...sent }); }));
+  renderApp('/settings');
+  await userEvent.click(await screen.findByRole('tab', { name: 'Money' }));
+  const input = screen.getByLabelText('Quotation valid for (days)');
+  expect(input).toHaveValue('7');
+  await userEvent.clear(input); await userEvent.type(input, '14');
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await expect.poll(() => sent?.quotationValidityDays).toBe(14);
+});
