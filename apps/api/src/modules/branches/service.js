@@ -5,7 +5,7 @@ import { businessRule, notFound, validationError } from '../../core/errors.js';
 import { parseOrThrow } from '../../core/validate.js';
 import { Branch } from './model.js';
 
-export const BRANCH_FIELDS = ['name', 'legalName', 'gstin', 'stateCode', 'address', 'phone', 'email', 'logoKey', 'prefixes'];
+export const BRANCH_FIELDS = ['name', 'legalName', 'gstin', 'stateCode', 'address', 'phone', 'email', 'logoKey', 'pan', 'bank', 'invoiceTerms', 'signatureKey', 'prefixes'];
 
 function pick(branch) {
   const plain = typeof branch.toObject === 'function' ? branch.toObject() : branch;
@@ -30,11 +30,14 @@ export async function getBranch(branchId, session) {
   return branch;
 }
 
-/** Updates branch details (audited). The logo must be a branch_logo upload of this branch. */
+/** Updates branch details (audited). The logo and signature must be uploads of this branch. */
 export function updateBranch(branchId, patch, actor) {
   const changes = parseOrThrow(branchPatchSchema, patch);
   if (changes.logoKey && !changes.logoKey.startsWith(`${branchId}/branch_logo/`)) {
     throw validationError([{ path: 'logoKey', message: 'Upload the logo for this branch first' }]);
+  }
+  if (changes.signatureKey && !changes.signatureKey.startsWith(`${branchId}/branch_signature/`)) {
+    throw validationError([{ path: 'signatureKey', message: 'Upload the signature for this branch first' }]);
   }
   return withTransaction(async (session) => {
     const branch = await Branch.findById(branchId).session(session);

@@ -5,19 +5,22 @@ import PdfPrinter from 'pdfmake';
 const fontDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../assets/fonts');
 const regular = path.join(fontDir, 'NotoSans-Regular.ttf');
 const bold = path.join(fontDir, 'NotoSans-Bold.ttf');
-export const FONT_FILES = Object.freeze({ regular, bold });
+const serif = path.join(fontDir, 'NotoSerif-Bold.ttf');
+export const FONT_FILES = Object.freeze({ regular, bold, serif });
 
-// Noto Sans (SIL OFL) has the rupee sign; the standard PDF fonts do not.
+// Noto Sans (SIL OFL) has the rupee sign; the standard PDF fonts do not. Noto Serif Bold sets the
+// business name in the document header; it is the only serif weight bundled, so every style maps to it.
 const printer = new PdfPrinter({
   NotoSans: { normal: regular, bold, italics: regular, bolditalics: bold },
+  NotoSerif: { normal: serif, bold: serif, italics: serif, bolditalics: serif },
 });
 
-/** Renders a pdfmake document definition to a PDF Buffer (A4, Noto Sans). */
+/** Renders a pdfmake document definition to a PDF Buffer (A4, Noto Sans). A `background` in the definition is kept. */
 export function renderPdf(docDefinition) {
   return new Promise((resolve, reject) => {
     const doc = printer.createPdfKitDocument({
       pageSize: 'A4',
-      pageMargins: [36, 36, 36, 40],
+      pageMargins: [40, 40, 40, 48],
       ...docDefinition,
       defaultStyle: { font: 'NotoSans', fontSize: 9, ...docDefinition.defaultStyle },
     });

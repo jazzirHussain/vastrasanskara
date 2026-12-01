@@ -9,7 +9,7 @@ import { useIssueInvoice } from './billingApi.js';
 /**
  * Confirms issuing a draft for `total` paise, then shows the bill number. Mounted once per
  * opening: its Idempotency-Key is made here and sent again on every retry, so pressing
- * "Issue bill" twice (or after a dropped connection) never issues two bills.
+ * "Finalize & bill" twice (or after a dropped connection) never issues two bills.
  */
 export function IssueDialog({ invoiceId, version, total, onClose }) {
   const phone = useMediaQuery(PHONE_QUERY, false, { getInitialValueInEffect: false });
@@ -18,7 +18,7 @@ export function IssueDialog({ invoiceId, version, total, onClose }) {
   const issued = issue.data;
 
   return (
-    <Modal opened onClose={onClose} title={issued ? 'Bill issued' : 'Issue bill'} centered closeOnClickOutside={!issue.isPending}>
+    <Modal opened onClose={onClose} title={issued ? 'Bill issued' : 'Finalize & bill'} centered closeOnClickOutside={!issue.isPending}>
       {issued ? (
         <Stack>
           <Text>The bill number is</Text>
@@ -34,14 +34,14 @@ export function IssueDialog({ invoiceId, version, total, onClose }) {
         </Stack>
       ) : (
         <Stack>
-          <Text>Issue this bill for {formatINR(total)}? It gets a bill number and cannot be changed after this.</Text>
+          <Text>Finalize this quotation and issue the bill for {formatINR(total)}? It gets a bill number and cannot be changed after this.</Text>
           {issue.error && <Alert color="red">{billErrorMessage(issue.error)}</Alert>}
           <Group justify="flex-end" gap="sm" style={phone ? { flexDirection: 'column-reverse', alignItems: 'stretch' } : undefined}>
             <Button variant="default" size="md" onClick={onClose} disabled={issue.isPending}>
               Go back
             </Button>
             <Button size="md" loading={issue.isPending} onClick={() => issue.mutate({ version, key })}>
-              Issue bill
+              Finalize & bill
             </Button>
           </Group>
         </Stack>

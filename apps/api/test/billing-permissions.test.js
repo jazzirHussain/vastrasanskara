@@ -33,6 +33,7 @@ const ROUTES = [
   ['POST', '/v1/billing/invoices/from-order', 'billing.draft'],
   ['POST', '/v1/billing/invoices', 'billing.draft'],
   ['GET', '/v1/billing/documents/:id/pdf', MONEY],
+  ['GET', '/v1/billing/invoices/:id/quotation.pdf', MONEY],
   ['GET', '/v1/billing/invoices/:id', MONEY],
   ['PUT', '/v1/billing/invoices/:id', 'billing.draft'],
   ['POST', '/v1/billing/invoices/:id/issue', 'billing.issue'],

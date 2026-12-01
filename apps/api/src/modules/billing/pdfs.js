@@ -6,6 +6,7 @@ import { createDownloadUrl } from '../../core/files/service.js';
 import { notFound } from '../../core/errors.js';
 import { emitToAllBranches } from '../../core/notify/emit.js';
 import { logger } from '../../logger.js';
+import { pdfFilename, quotationSnapshot } from './invoices.js';
 import { BillingDocument } from './model.js';
 import { documentDefinition } from './pdfLayouts.js';
 
@@ -76,12 +77,13 @@ export async function renderPendingPdfs({ storage, now = clock.now(), limit = 20
     if (!doc) break;
     try {
       const logo = await logoOf(storage, doc.snapshot?.seller?.logoKey);
+      const signature = await logoOf(storage, doc.snapshot?.seller?.signatureKey);
       let body;
       try {
-        body = await renderPdf(documentDefinition(doc.snapshot, { logo }));
+        body = await renderPdf(documentDefinition(doc.snapshot, { logo, signature }));
       } catch (err) {
-        if (!logo) throw err;
-        body = await renderPdf(documentDefinition(doc.snapshot)); // a logo that will not embed never blocks a bill
+        if (!logo && !signature) throw err;
+        body = await renderPdf(documentDefinition(doc.snapshot)); // an image that will not embed never blocks a bill
       }
       // GST records are kept 8 years; with Object Lock on, not even an admin can change them.
       await storage.putObject({ key: doc.pdf.key, body, contentType: 'application/pdf', retainYears: 8 });
@@ -121,4 +123,19 @@ export async function pdfLink(branchId, user, docId, storage) {
   const status = doc.pdf.status === 'rendering' ? 'pending' : doc.pdf.status;
   if (status !== 'ready') return { status, url: null, filename };
   return { status, url: await createDownloadUrl(storage, user, doc.pdf.key), filename };
+}
+
+/** { body, filename } of a draft's quotation, rendered on the spot and never stored. */
+export async function renderQuotationPdf(branchId, id, { storage }) {
+  const snapshot = await quotationSnapshot(branchId, id);
+  const logo = await logoOf(storage, snapshot.seller?.logoKey);
+  const signature = await logoOf(storage, snapshot.seller?.signatureKey);
+  let body;
+  try {
+    body = await renderPdf(documentDefinition(snapshot, { logo, signature }));
+  } catch (err) {
+    if (!logo && !signature) throw err;
+    body = await renderPdf(documentDefinition(snapshot)); // an image that will not embed never blocks a quotation
+  }
+  return { body, filename: pdfFilename(snapshot.number || 'quotation') };
 }

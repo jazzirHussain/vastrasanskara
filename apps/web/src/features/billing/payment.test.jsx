@@ -159,7 +159,7 @@ test('with a bill issued the order offers Take payment; with nothing left to bil
   renderApp('/orders/o1');
   const panel = await screen.findByRole('region', { name: 'Money' });
   expect(await within(panel).findByText('Everything on this order is billed')).toBeInTheDocument();
-  expect(within(panel).queryByRole('button', { name: 'Create bill' })).toBeNull();
+  expect(within(panel).queryByRole('button', { name: 'Create quotation' })).toBeNull();
   expect(within(panel).queryByRole('button', { name: 'Take advance' })).toBeNull();
   await userEvent.click(within(panel).getByRole('button', { name: 'Take payment' }));
   expect(await screen.findByLabelText('Amount (₹)')).toHaveValue('1100');

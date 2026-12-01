@@ -30,7 +30,7 @@ function Figure({ label, paise, hint }) {
 /**
  * The order's money for staff who see money: its value (GST is added on the bill), the advance
  * due and paid, what is billed and still owed, the main billing action ("Create bill", or
- * "Open draft bill" when there is one) and the order's bills.
+ * "Open quotation" when there is one) and the order's bills.
  */
 export function OrderMoneyPanel({ order }) {
   const { can } = useAuth();
@@ -69,7 +69,7 @@ export function OrderMoneyPanel({ order }) {
             {canBill &&
               (m.draftInvoiceId ? (
                 <Button component={Link} to={`/bills/${m.draftInvoiceId}`} size="md">
-                  Open draft bill
+                  Open quotation
                 </Button>
               ) : m.hasUnbilled ? (
                 <Button
@@ -77,7 +77,7 @@ export function OrderMoneyPanel({ order }) {
                   loading={create.isPending}
                   onClick={() => create.mutate(order.id, { onSuccess: (invoice) => navigate(`/bills/${invoice.id}`) })}
                 >
-                  Create bill
+                  Create quotation
                 </Button>
               ) : (
                 <Text size="sm" c="var(--vs-muted)">

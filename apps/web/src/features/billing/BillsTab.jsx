@@ -14,14 +14,14 @@ import { billBadge } from './billStatus.js';
 
 const FILTERS = [
   { value: 'all', label: 'All', query: {} },
-  { value: 'draft', label: 'Drafts', query: { status: 'draft' } },
+  { value: 'draft', label: 'Quotations', query: { status: 'draft' } },
   { value: 'unpaid', label: 'Unpaid', query: { status: 'issued', payStatus: 'unpaid' } },
   { value: 'part_paid', label: 'Part paid', query: { status: 'issued', payStatus: 'part_paid' } },
   { value: 'paid', label: 'Paid', query: { status: 'issued', payStatus: 'paid' } },
   { value: 'cancelled', label: 'Cancelled', query: { status: 'cancelled' } },
 ];
 
-/** Every bill, newest first, filtered by status and searched by bill number. */
+/** Every bill, newest first, filtered by status and searched by bill or quotation number. */
 export function BillsTab() {
   const navigate = useNavigate();
   const [filter, setFilter] = useState('all');
@@ -38,7 +38,7 @@ export function BillsTab() {
       render: (b) => (
         <div>
           <Text fw={600} className="vs-figures">
-            {b.number ?? 'Not issued yet'}
+            {b.number ?? b.quotation?.number ?? 'Not issued yet'}
           </Text>
           <Text size="sm" c="var(--vs-muted)">
             {b.customer.name}
@@ -46,7 +46,15 @@ export function BillsTab() {
         </div>
       ),
     },
-    { key: 'date', header: 'Date', render: (b) => (b.date ? <DateLabel ymd={b.date} relative={false} /> : '—') },
+    // A quotation has no bill date yet: it is dated by its quotation date.
+    {
+      key: 'date',
+      header: 'Date',
+      render: (b) => {
+        const ymd = b.date ?? b.quotation?.date;
+        return ymd ? <DateLabel ymd={ymd} relative={false} /> : '—';
+      },
+    },
     { key: 'total', header: 'Total', align: 'right', render: (b) => <Money paise={b.total} style={{ fontWeight: 600 }} /> },
     { key: 'status', header: 'Status', render: (b) => <StatusBadge {...billBadge(b)} /> },
   ];
@@ -55,7 +63,7 @@ export function BillsTab() {
     <Stack gap="sm">
       <TextInput
         aria-label="Search bills"
-        placeholder="Bill number"
+        placeholder="Bill or quotation number"
         leftSection={<IconSearch size={16} aria-hidden="true" />}
         value={search}
         onChange={(e) => setSearch(e.currentTarget.value)}
@@ -76,7 +84,7 @@ export function BillsTab() {
       {bills.data && rows.length === 0 && (
         <EmptyState
           title={q || filter !== 'all' ? 'No bills match' : 'No bills yet'}
-          body={q || filter !== 'all' ? 'Try another filter or bill number.' : 'Open an order and tap "Create bill" to make the first one.'}
+          body={q || filter !== 'all' ? 'Try another filter or number.' : 'Open an order and tap "Create quotation" to make the first one.'}
         />
       )}
       {rows.length > 0 && (

@@ -55,6 +55,11 @@ test('DateLabel says today, in 3 days and 2 days late', () => {
   expect(screen.getByText('2 days late')).toBeInTheDocument();
   expect(screen.getByText('Tue 5 Jan 2027')).toBeInTheDocument();
 });
+test('a draft bill reads as a quotation', () => {
+  wrap(<StatusBadge status="draft" />);
+  expect(screen.getByText('Quotation')).toBeInTheDocument();
+});
+
 test('StatusBadge uses sentence case labels', () => {
   wrap(<><StatusBadge status="on_hold" /><StatusBadge status="tight" /></>);
   expect(screen.getByText('On hold')).toBeInTheDocument();

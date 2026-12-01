@@ -79,6 +79,9 @@ export function useIssueInvoice(id) {
   });
 }
 
+/** Where the quotation PDF of a draft is streamed from. */
+export const quotationPdfUrl = (id) => `/v1/billing/invoices/${id}/quotation.pdf`;
+
 /** { status, url, filename } of a billing document's PDF, asked for now (the signed url lasts 5 minutes). */
 export const fetchPdfLink = (docId) => apiFetch(`/v1/billing/documents/${docId}/pdf`);
 

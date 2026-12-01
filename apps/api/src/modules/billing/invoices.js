@@ -24,6 +24,7 @@ import {
   newPdfKey,
   sellerSnapshot,
   takeDocumentNumber,
+  takeQuotationNumber,
   toImmutableError,
 } from './documents.js';
 import { CreditNote, Invoice } from './model.js';
@@ -122,6 +123,33 @@ async function proposeLines(branchId, order, allGarments, session) {
 const existingDraftOf = (branchId, orderId, session) =>
   Invoice.findOne({ branchId, orderId, status: 'draft' }).session(session ?? null).lean();
 
+/** The quotation number, date and validity a new draft starts with (inside the creating transaction). */
+async function newQuotation(branchId, session) {
+  const now = clock.now();
+  const date = istDate(now);
+  const { number, fyCode } = await takeQuotationNumber({ branchId, now }, session);
+  const { quotationValidityDays } = await readSettings(branchId, session);
+  return { number, fyCode, date, validUntil: addDaysYmd(date, quotationValidityDays) };
+}
+
+/**
+ * Numbers a draft that has no quotation (made by the release before quotations, or missed by
+ * migration 002). The number is taken and set in one transaction, and the save applies only while
+ * the stored draft is still unnumbered: two loads at once conflict, the loser is rolled back (its
+ * number goes back to the counter) and finds the winner's number.
+ */
+async function healQuotation(branchId, invoice) {
+  if (invoice.status !== 'draft' || invoice.quotation) return invoice;
+  await withTransaction(async (session) => {
+    const doc = await loadInvoice(branchId, invoice._id, session);
+    if (doc.status !== 'draft' || doc.quotation) return;
+    doc.quotation = await newQuotation(branchId, session);
+    doc.$where = { ...doc.$where, status: 'draft', quotation: null };
+    await doc.save({ session });
+  });
+  return getInvoice(branchId, invoice._id);
+}
+
 /** Opens the order's draft bill, or makes it from the garments, charges and rush fee not yet billed. */
 export async function createDraftFromOrder(branchId, orderId, actor) {
   const existing = mongoose.isValidObjectId(orderId) && (await existingDraftOf(branchId, orderId));
@@ -132,6 +160,7 @@ export async function createDraftFromOrder(branchId, orderId, actor) {
       if (order.status === 'cancelled') throw businessRule('INVALID_STATUS', 'A cancelled order cannot be billed');
       const lines = await proposeLines(branchId, order, garments, session);
       if (!lines.length) throw businessRule('NOTHING_TO_BILL', 'Everything on this order has been billed');
+      const quotation = await newQuotation(branchId, session);
       const [invoice] = await Invoice.create(
         [
           {
@@ -139,6 +168,7 @@ export async function createDraftFromOrder(branchId, orderId, actor) {
             customerId: order.customerId,
             orderId: order._id,
             status: 'draft',
+            quotation,
             draft: { lines, invoiceDiscount: 0, invoiceDiscountReason: '', notes: '' },
             createdBy: actor.userId,
             updatedBy: actor.userId,
@@ -162,16 +192,25 @@ export async function createDraftFromOrder(branchId, orderId, actor) {
 export async function createBlankDraft(branchId, customerId, actor) {
   const customer = await getCustomer(branchId, customerId).catch(() => null);
   if (!customer) throw validationError([{ path: 'customerId', message: 'Unknown customer' }]);
-  const invoice = await Invoice.create({
-    branchId,
-    customerId: customer._id,
-    orderId: null,
-    status: 'draft',
-    draft: { lines: [], invoiceDiscount: 0, invoiceDiscountReason: '', notes: '' },
-    createdBy: actor.userId,
-    updatedBy: actor.userId,
+  return withTransaction(async (session) => {
+    const quotation = await newQuotation(branchId, session);
+    const [invoice] = await Invoice.create(
+      [
+        {
+          branchId,
+          customerId: customer._id,
+          orderId: null,
+          status: 'draft',
+          quotation,
+          draft: { lines: [], invoiceDiscount: 0, invoiceDiscountReason: '', notes: '' },
+          createdBy: actor.userId,
+          updatedBy: actor.userId,
+        },
+      ],
+      { session },
+    );
+    return invoice.toObject();
   });
-  return invoice.toObject();
 }
 
 // --- Maths -------------------------------------------------------------------------------------
@@ -261,6 +300,8 @@ export async function updateDraft(branchId, id, { version, patch }, user, actor)
     const invoice = await loadInvoice(branchId, id, session);
     if (invoice.status !== 'draft') throw immutable();
     if (invoice.__v !== version) throw conflict();
+    // A draft from before quotations is numbered on its first save, in this transaction.
+    if (!invoice.quotation) invoice.quotation = await newQuotation(branchId, session);
 
     const items = await getItemsByIds(branchId, patch.lines.map((l) => l.itemId).filter(Boolean), session);
     const issues = patch.lines
@@ -282,6 +323,12 @@ export async function updateDraft(branchId, id, { version, patch }, user, actor)
     invoice.draft.invoiceDiscount = patch.invoiceDiscount?.amount ?? 0;
     invoice.draft.invoiceDiscountReason = patch.invoiceDiscount?.reason ?? '';
     invoice.draft.notes = patch.notes;
+    if (patch.validUntil && invoice.quotation) {
+      if (patch.validUntil < invoice.quotation.date) {
+        throw validationError([{ path: 'validUntil', message: 'Valid until cannot be before the quotation date' }]);
+      }
+      invoice.quotation.validUntil = patch.validUntil;
+    }
     invoice.updatedBy = actor.userId;
     invoice.increment();
     await invoice.save({ session });
@@ -497,6 +544,7 @@ export async function issueInvoice(branchId, id, { version }, actor) {
         notes: draft.notes ?? '',
         signatory: seller.legalName,
         order: order ? { orderNo: order.orderNo } : null,
+        quotation: invoice.quotation ? { number: invoice.quotation.number, date: invoice.quotation.date } : null,
       };
       invoice.set({
         status: 'issued',
@@ -758,6 +806,35 @@ async function issuedView(branchId, invoice, session) {
       lines: (n.snapshot?.lines ?? []).map(({ key, taxable, cgst, sgst, igst }) => ({ key, taxable, cgst, sgst, igst })),
     })),
     warnings: [],
+  };
+}
+
+/**
+ * What a quotation PDF prints: the draft as it stands today, never stored. 404 unless the bill is
+ * still a draft; 409 until every line has a price-list item (there are no totals before then).
+ */
+export async function quotationSnapshot(branchId, id) {
+  const invoice = await healQuotation(branchId, await getInvoice(branchId, id));
+  if (invoice.status !== 'draft') throw notFound();
+  const view = await draftView(branchId, invoice);
+  if (!view.totals) throw conflict('QUOTATION_INCOMPLETE', 'Finish the quotation first: every line needs a price-list item');
+  const customer = await getCustomer(branchId, invoice.customerId);
+  const { branch } = await supplyFor(branchId, customer);
+  const q = invoice.quotation ?? {};
+  return {
+    docType: 'quotation',
+    title: 'Quotation',
+    number: q.number ?? '',
+    date: q.date ?? '',
+    validUntil: q.validUntil ?? '',
+    seller: sellerSnapshot(branch),
+    customer: customerSnapshot(customer),
+    placeOfSupply: view.placeOfSupply,
+    lines: view.lines,
+    invoiceDiscount: view.invoiceDiscount,
+    totals: view.totals,
+    amountInWords: amountInWords(view.totals.total),
+    notes: view.notes,
   };
 }
 

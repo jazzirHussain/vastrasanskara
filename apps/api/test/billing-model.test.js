@@ -1,3 +1,4 @@
+import { DEFAULT_INVOICE_TERMS } from '../src/modules/branches/model.js';
 import { test, expect } from 'vitest';
 import mongoose from 'mongoose';
 import { useTestDb } from './helpers/db.js';
@@ -305,7 +306,7 @@ test('snapshots and PDF keys', () => {
   expect(newPdfKey(branchId, new Date('2026-12-31T19:00:00Z'))).toMatch(new RegExp(`^${branchId}/billing_pdf/2027/[0-9a-f-]{36}\\.pdf$`));
   const address = { line1: '1 MG Road', line2: '', city: 'Bengaluru', pincode: '560001' };
   expect(sellerSnapshot({ _id: branchId, name: 'VS', legalName: 'VS Pvt Ltd', gstin: '29ABCDE1234F1Z5', stateCode: '29', address, phone: '+919876543210', email: 'a@b.in', logoKey: null, prefixes: {} }))
-    .toEqual({ name: 'VS', legalName: 'VS Pvt Ltd', gstin: '29ABCDE1234F1Z5', stateCode: '29', stateName: 'Karnataka', address, phone: '+919876543210', email: 'a@b.in', logoKey: null });
+    .toEqual({ name: 'VS', legalName: 'VS Pvt Ltd', gstin: '29ABCDE1234F1Z5', stateCode: '29', stateName: 'Karnataka', address, phone: '+919876543210', email: 'a@b.in', logoKey: null, pan: null, bank: { accountName: '', accountNumber: '', ifsc: '', bankName: '' }, invoiceTerms: DEFAULT_INVOICE_TERMS, signatureKey: null });
   const customerId = new ObjectId();
   const snap = customerSnapshot({ _id: customerId, name: 'Asha', phone: '+919999999999', email: 'asha@x.in', gstin: null, stateCode: '32', billingAddress: address });
   expect(snap).toEqual({ id: String(customerId), name: 'Asha', gstin: null, stateCode: '32', stateName: 'Kerala', address, registered: false });

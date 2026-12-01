@@ -37,3 +37,18 @@ export function useFileUrl(key) {
     staleTime: 4 * 60 * 1000,
   });
 }
+
+export const DEFAULT_INVOICE_TERMS =
+  '1. Goods once sold will not be taken back or exchanged\n2. All disputes are subject to Karnataka jurisdiction only';
+export const DEFAULT_QUOTATION_PREFIX = 'V/QO';
+
+/** Branches saved before M10 come back without bank, terms or quotation prefix: fill the form defaults. */
+export function withBranchDefaults(branch) {
+  if (!branch) return branch;
+  return {
+    ...branch,
+    bank: { accountName: '', accountNumber: '', ifsc: '', bankName: '', ...branch.bank },
+    invoiceTerms: branch.invoiceTerms ?? DEFAULT_INVOICE_TERMS,
+    prefixes: { ...branch.prefixes, quotation: branch.prefixes?.quotation ?? DEFAULT_QUOTATION_PREFIX },
+  };
+}

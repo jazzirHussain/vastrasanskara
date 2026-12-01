@@ -99,6 +99,7 @@ export function draftFixture({ lines = [lineInput()], invoiceDiscount = null, wa
     }),
     invoiceDiscount,
     notes: '',
+    quotation: { number: 'V/QO/2627/0001', date: '2026-10-28', validUntil: '2026-11-27' },
     placeOfSupply: { stateCode: '29', stateName: 'Karnataka', interState: false },
     totals: calc ? calc.totals : null,
     amountInWords: calc ? amountInWords(calc.totals.total) : null,

@@ -1,7 +1,7 @@
 import { payStatus } from '@vs/shared/billing.js';
 
 const LABELS = {
-  draft: 'Draft',
+  draft: 'Quotation',
   unpaid: 'Unpaid',
   part_paid: 'Part paid',
   paid: 'Paid',
@@ -10,7 +10,7 @@ const LABELS = {
 };
 
 /**
- * The badge for a bill: { status, label } — Draft, Unpaid, Part paid, Paid, Overdue or Cancelled.
+ * The badge for a bill: { status, label } — Quotation, Unpaid, Part paid, Paid, Overdue or Cancelled.
  * Takes a full bill (totals + settlement), a list row (payStatus, overdue) or an order's bill
  * row (total, balance).
  */

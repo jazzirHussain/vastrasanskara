@@ -31,6 +31,7 @@ export const invoiceDraftSchema = z.strictObject({
     .refine((lines) => new Set(lines.map((l) => l.key)).size === lines.length, 'Line keys must be unique'),
   invoiceDiscount: z.strictObject({ amount: billingAmount.positive(), reason: reason(200) }).nullable().default(null),
   notes: text(500).default(''),
+  validUntil: ymd.optional(),
 });
 
 export const fromOrderSchema = z.strictObject({ orderId: id });

@@ -48,6 +48,12 @@ registerFilePurpose('branch_logo', {
   canWrite: (user) => user.permissions.has('settings.edit'),
   canRead: async () => true,
 });
+registerFilePurpose('branch_signature', {
+  allowedTypes: ['image/png', 'image/jpeg'],
+  canWrite: (user) => user.permissions.has('settings.edit'),
+  // The PDF renderer reads storage directly; a link is only for those who manage settings or see money.
+  canRead: async (user) => user.permissions.has('settings.edit') || user.permissions.has('money.view'),
+});
 registerFilePurpose('garment_reference', {
   allowedTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'application/pdf'],
   canWrite: (user) => user.permissions.has('orders.write') || user.permissions.has('production.update'),

@@ -288,6 +288,7 @@ test('bill and payment lists filter by customer, status and date', async () => {
   expect((await list(`?orderId=${b.order.id}`)).map((i) => i.id)).toEqual([b.id]);
   expect((await list('')).find((i) => i.id === b.id)).toEqual({
     id: b.id, status: 'issued', number: b.number, date: ago(2), dueDate: ago(2),
+    quotation: { number: b.quotation.number, date: expect.any(String), validUntil: expect.any(String) },
     customer: { id: second, name: 'Bina Shah' }, order: { id: b.order.id, orderNo: b.order.orderNo },
     total: b.totals.total, balance: b.totals.total - 5000, payStatus: 'part_paid', overdue: true,
   });

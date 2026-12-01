@@ -6,7 +6,7 @@ import { addDaysYmd } from '@vs/shared/fy.js';
 import { server, asDesigner, customerFixture } from '../../test/server.js';
 import { renderApp } from '../../test/setup.js';
 import { asFrontDesk, asOwner } from '../../test/billing.js';
-import { todayYmd } from '../../components/DateLabel.jsx';
+import { shortDate, todayYmd } from '../../components/DateLabel.jsx';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -109,15 +109,15 @@ test('bills tab filters drafts and unpaid', async () => {
       const q = Object.fromEntries(new URL(request.url).searchParams);
       queries.push(q);
       const items =
-        q.status === 'draft' ? [billRow({ id: 'd1', status: 'draft', number: null, total: null, balance: null, payStatus: null })] : [billRow()];
+        q.status === 'draft' ? [billRow({ id: 'd1', status: 'draft', number: null, quotation: { number: 'V/QO/2627/0007', date: '2026-10-15', validUntil: '2026-10-22' }, total: null, balance: null, payStatus: null })] : [billRow()];
       return HttpResponse.json({ items, nextCursor: null });
     }),
   );
   renderApp('/bills?tab=bills');
   expect(await screen.findByText('INV/2627/0001')).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('radio', { name: 'Drafts' }));
+  await userEvent.click(screen.getByRole('radio', { name: 'Quotations' }));
   await expect.poll(() => queries.at(-1)).toMatchObject({ status: 'draft' });
-  expect(await screen.findByText('Not issued yet')).toBeInTheDocument();
+  expect(await screen.findByText('V/QO/2627/0007')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('radio', { name: 'Unpaid' }));
   await expect.poll(() => queries.at(-1)).toMatchObject({ status: 'issued', payStatus: 'unpaid' });
   await userEvent.click(screen.getByRole('radio', { name: 'Cancelled' }));
@@ -272,4 +272,19 @@ test('opening balance rows show their label and admins can cancel them', async (
   await userEvent.type(within(dialog).getByLabelText('Why is it being cancelled?'), 'Wrong amount');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, cancel the opening balance' }));
   await expect.poll(() => sent).toEqual({ version: 0, reason: 'Wrong amount' });
+});
+
+test('a quotation row is dated by its quotation date', async () => {
+  asFrontDesk();
+  server.use(
+    http.get('/v1/billing/invoices', () =>
+      HttpResponse.json({
+        items: [billRow({ id: 'd1', status: 'draft', number: null, date: null, quotation: { number: 'V/QO/2627/0007', date: ago(3), validUntil: ago(-4) }, total: null, balance: null, payStatus: null })],
+        nextCursor: null,
+      }),
+    ),
+  );
+  renderApp('/bills?tab=bills');
+  await screen.findByText('V/QO/2627/0007');
+  expect(screen.getByText(shortDate(ago(3)))).toBeInTheDocument();
 });

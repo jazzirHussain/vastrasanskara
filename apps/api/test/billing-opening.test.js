@@ -163,7 +163,7 @@ test('the receivables index is used and the old one is dropped by the migration'
   expect(JSON.stringify(plan.queryPlanner.winningPlan)).toContain('receivables_v2');
   await docs.createIndex({ branchId: 1, type: 1, status: 1, dueDate: 1 }, { name: 'receivables', partialFilterExpression: { type: 'invoice', 'settlement.balance': { $gt: 0 } } });
   const { applied } = await runMigrations({ models: [], migrations: MIGRATIONS, log: quiet });
-  expect(applied).toEqual(['001-billing-receivables-index']);
+  expect(applied).toEqual(['001-billing-receivables-index', '002-quotation-numbers']);
   expect((await docs.indexes()).map((i) => i.name)).not.toContain('receivables');
   expect((await runMigrations({ models: [], migrations: MIGRATIONS, log: quiet })).applied).toEqual([]);
 });
