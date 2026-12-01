@@ -5,7 +5,7 @@ import { MarketingWeek } from './model.js';
 import { addDaysYmd } from '@vs/shared';
 import { enquiriesBySourcePerDay } from '../enquiries/service.js';
 import { readSettings } from '../settings/service.js';
-import { aggregateWeeks, buildScorecard, trendOf, verdictOf, worthOf } from './analytics.js';
+import { aggregateWeeks, buildScorecard, comparableWeeks, trendOf, verdictOf, worthOf } from './analytics.js';
 import { readMarketingFile } from './sheet.js';
 
 const FILE_PREFIX = 'marketing_sheet';
@@ -92,12 +92,19 @@ export async function marketingSummary(branchId, { handle, weeks = 12 } = {}) {
   const newest = await MarketingWeek.findOne(filter, { weekStart: 1 }).sort({ weekStart: -1 }).lean();
   const targets = (await readSettings(branchId)).marketingTargets;
   if (!newest) {
-    return { handles, latestWeek: null, scorecard: buildScorecard([], targets), verdict: verdictOf([]), worth: { weeks: [] }, trend: [] };
+    return { handles, latestWeek: null, coverage: { handles: [], missing: [] }, scorecard: buildScorecard([], targets), verdict: verdictOf([]), worth: { scope: 'instagram', weeks: [] }, trend: [] };
   }
   const since = addDaysYmd(newest.weekStart, -7 * (weeks - 1));
   const rows = await MarketingWeek.find({ ...filter, weekStart: { $gte: since } }).lean();
   const agg = aggregateWeeks(rows);
+  const { weeks: scored, coverage } = comparableWeeks(rows);
+  // Enquiries are Instagram's, so only Instagram leads are set beside them.
+  const instagram = rows.filter((r) => r.platform === 'Instagram');
+  const scope = handle && !instagram.length ? 'not_instagram' : 'instagram';
+  const leadsByWeek = scope === 'instagram' ? new Map(aggregateWeeks(instagram).map((w) => [w.weekStart, w.leads])) : null;
   const byDate = await enquiriesBySourcePerDay(branchId, 'instagram', { from: agg[0].weekStart, to: addDaysYmd(agg.at(-1).weekStart, 6) });
-  const scorecard = buildScorecard(agg, targets);
-  return { handles, latestWeek: agg.at(-1).weekStart, scorecard, verdict: verdictOf(scorecard), worth: { weeks: worthOf(agg, byDate) }, trend: trendOf(agg) };
+  const scorecard = buildScorecard(scored, targets);
+  const verdict = verdictOf(scorecard);
+  if (coverage.missing.length) verdict.text += ` (no numbers yet for ${coverage.missing.join(', ')} this week)`;
+  return { handles, latestWeek: agg.at(-1).weekStart, coverage, scorecard, verdict, worth: { scope, weeks: worthOf(agg, byDate, leadsByWeek) }, trend: trendOf(agg) };
 }

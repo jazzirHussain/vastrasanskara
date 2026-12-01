@@ -26,13 +26,29 @@ const perReel = (views, reels) => (reels > 0 ? Math.round(views / reels) : null)
 export function aggregateWeeks(rows) {
   const byWeek = new Map();
   for (const row of rows) {
-    const w = byWeek.get(row.weekStart) ?? { weekStart: row.weekStart, ...Object.fromEntries(SUMMED.map((k) => [k, 0])) };
+    const w = byWeek.get(row.weekStart) ?? { weekStart: row.weekStart, handles: new Set(), ...Object.fromEntries(SUMMED.map((k) => [k, 0])) };
     for (const k of SUMMED) w[k] += row[k] ?? 0;
+    w.handles.add(row.handle);
     byWeek.set(row.weekStart, w);
   }
   return [...byWeek.values()]
     .sort((a, b) => (a.weekStart < b.weekStart ? -1 : 1))
-    .map((w) => ({ ...w, viewsPerReel: perReel(w.reelViews, w.reels) }));
+    .map(({ handles, ...w }) => ({ ...w, handleCount: handles.size, viewsPerReel: perReel(w.reelViews, w.reels) }));
+}
+
+/**
+ * Weeks to score, comparing like with like. The handles are those with numbers in the latest week;
+ * every week is summed over only those handles, and a week where any of them has no row is left out
+ * (so a missing upload or an account added later never looks like a drop or a jump). `missing` names
+ * handles seen in the rows but absent from the latest week. With one handle's rows nothing is dropped.
+ */
+export function comparableWeeks(rows) {
+  if (!rows.length) return { weeks: [], coverage: { handles: [], missing: [] } };
+  const latest = rows.reduce((m, r) => (r.weekStart > m ? r.weekStart : m), '');
+  const handles = [...new Set(rows.filter((r) => r.weekStart === latest).map((r) => r.handle))].sort();
+  const seen = [...new Set(rows.map((r) => r.handle))].sort();
+  const weeks = aggregateWeeks(rows.filter((r) => handles.includes(r.handle))).filter((w) => w.handleCount === handles.length);
+  return { weeks, coverage: { handles, missing: seen.filter((h) => !handles.includes(h)) } };
 }
 
 const round1 = (n) => Math.round(n * 10) / 10;
@@ -43,7 +59,7 @@ const round1 = (n) => Math.round(n * 10) / 10;
  * 90% of it, else off_track. Nothing to compare (no value, or no baseline) is no_data.
  */
 export function scoreMetric({ value, target, avg4 }) {
-  if (value === null || value === undefined) return { status: 'no_data', reason: NOT_ENOUGH };
+  if (value === null || value === undefined) return { status: 'no_data', reason: 'No reels this week' };
   if (target !== null && target !== undefined) {
     if (value >= target) return { status: 'on_track', reason: `${value} against a goal of ${target}` };
     if (value >= target * 0.8) return { status: 'slipping', reason: `${value} is within 80% of the goal of ${target}` };
@@ -93,21 +109,21 @@ export function verdictOf(scorecard) {
 
 /** The weekly trend lines, oldest first. */
 export const trendOf = (weeks) =>
-  weeks.map(({ weekStart, totalFollowers, followersGained, viewsPerReel, leads, posts, reels }) => ({
-    weekStart, totalFollowers, followersGained, viewsPerReel, leads, posts, reels,
+  weeks.map(({ weekStart, totalFollowers, followersGained, viewsPerReel, leads, posts, reels, handleCount }) => ({
+    weekStart, totalFollowers, followersGained, viewsPerReel, leads, posts, reels, handleCount,
   }));
 
 /**
  * Worth check rows: what the team reported as leads against the Instagram enquiries and orders the
  * business recorded. `byDate` is `[{ date, enquiries, orders }]` (IST days).
  */
-export function worthOf(weeks, byDate) {
+export function worthOf(weeks, byDate, leadsByWeek = null) {
   return weeks.map((w) => {
     const end = addDaysYmd(w.weekStart, 6);
     const days = byDate.filter((d) => d.date >= w.weekStart && d.date <= end);
     return {
       weekStart: w.weekStart,
-      leadsReported: w.leads,
+      leadsReported: leadsByWeek ? (leadsByWeek.get(w.weekStart) ?? 0) : null,
       enquiries: days.reduce((n, d) => n + d.enquiries, 0),
       orders: days.reduce((n, d) => n + d.orders, 0),
     };

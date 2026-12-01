@@ -4,7 +4,7 @@ import { buildTestApp, loginAs } from './helpers/app.js';
 import { frontOfficeHelpers } from './helpers/frontOffice.js';
 import { MarketingWeek } from '../src/modules/marketing/model.js';
 import { Enquiry } from '../src/modules/enquiries/model.js';
-import { aggregateWeeks, scoreMetric, buildScorecard, verdictOf } from '../src/modules/marketing/analytics.js';
+import { aggregateWeeks, comparableWeeks, scoreMetric, buildScorecard, verdictOf } from '../src/modules/marketing/analytics.js';
 
 const wk = (weekStart, o = {}) => ({ weekStart, handle: '@a', posts: 4, reels: 2, followersGained: 30, totalFollowers: 1000, reelViews: 4000, leads: 5, ...o });
 
@@ -49,6 +49,29 @@ test('the scorecard never targets total followers and says "previous upload" acr
   expect(JSON.stringify(card)).not.toMatch(/NaN|Infinity/);
 });
 
+test('a handle missing from the latest week is not a follower collapse and is named', () => {
+  const rows = [wk('2026-11-16'), wk('2026-11-16', { handle: '@b' }), wk('2026-11-23')];
+  const { weeks, coverage } = comparableWeeks(rows);
+  expect(coverage).toEqual({ handles: ['@a'], missing: ['@b'] });
+  const card = buildScorecard(weeks, {});
+  expect(card.find((m) => m.metric === 'totalFollowers')).toMatchObject({ value: 1000, previous: 1000, status: 'on_track' });
+});
+test('a handle added mid-window does not push the latest week to slipping', () => {
+  const rows = [wk('2026-11-09'), wk('2026-11-16'), wk('2026-11-23'), wk('2026-11-23', { handle: '@b' })];
+  const { weeks, coverage } = comparableWeeks(rows);
+  expect(coverage.missing).toEqual([]);
+  expect(weeks).toHaveLength(1);
+  expect(buildScorecard(weeks, {}).every((m) => m.status === 'no_data')).toBe(true);
+  const earlier = comparableWeeks([...rows, wk('2026-11-09', { handle: '@b' })]);
+  expect(earlier.weeks.map((w) => w.weekStart)).toEqual(['2026-11-09', '2026-11-23']);
+});
+test('a zero target is met by zero; no reels is explained', () => {
+  expect(scoreMetric({ value: 0, target: 0, avg4: 3 }).status).toBe('on_track');
+  const weeks = aggregateWeeks([wk('2026-11-16'), wk('2026-11-23', { reels: 0 })]);
+  const v = buildScorecard(weeks, {}).find((m) => m.metric === 'viewsPerReel');
+  expect(v).toMatchObject({ value: null, status: 'no_data', reason: 'No reels this week' });
+});
+
 test('verdict text', () => {
   const m = (status) => ({ metric: 'posts', status });
   expect(verdictOf([m('on_track'), m('on_track'), m('off_track')]).text).toBe('Marketing is on track: 2 of 3 goals met this week');
@@ -69,6 +92,7 @@ test('summary: scorecard, targets, trend, handles and worth counts', async () =>
   const { admin, ops, branchId } = await world();
   await seed(branchId, [
     { weekStart: '2026-11-16', posts: 3, leads: 4 },
+    { weekStart: '2026-11-16', handle: '@b', posts: 0, leads: 0 },
     { weekStart: '2026-11-23', posts: 5, leads: 6 },
     { weekStart: '2026-11-23', handle: '@b', posts: 1, leads: 1 },
   ]);
@@ -97,8 +121,8 @@ test('summary: scorecard, targets, trend, handles and worth counts', async () =>
     { weekStart: '2026-11-23', leadsReported: 7, enquiries: 2, orders: 1 },
   ]);
   const one = await ops.agent.get('/v1/marketing/summary?handle=@B');
-  expect(one.body.trend).toHaveLength(1);
-  expect(one.body.scorecard[0].status).toBe('no_data');
+  expect(one.body.trend).toHaveLength(2);
+  expect(one.body.scorecard[0].status).not.toBe('no_data');
 });
 
 test('summary: empty, validation and permissions', async () => {
@@ -111,4 +135,26 @@ test('summary: empty, validation and permissions', async () => {
   expect((await ops.agent.get('/v1/marketing/summary?weeks=3')).status).toBe(400);
   expect((await ops.agent.get('/v1/marketing/summary?weeks=53')).status).toBe(400);
   expect((await designer.agent.get('/v1/marketing/summary')).status).toBe(403);
+});
+
+test('summary: like-for-like coverage, Instagram-only leads, non-Instagram scope, weeks beyond data', async () => {
+  const { ops, branchId } = await world();
+  await seed(branchId, [
+    { weekStart: '2026-11-16', leads: 4 },
+    { weekStart: '2026-11-16', handle: '@b', leads: 10 },
+    { weekStart: '2026-11-16', handle: '@yt', platform: 'YouTube', leads: 100 },
+    { weekStart: '2026-11-23', leads: 6 },
+    { weekStart: '2026-11-23', handle: '@yt', platform: 'YouTube', leads: 100 },
+  ]);
+  const r = await ops.agent.get('/v1/marketing/summary?weeks=52');
+  expect(r.status, JSON.stringify(r.body)).toBe(200);
+  expect(r.body.coverage).toEqual({ handles: ['@a', '@yt'], missing: ['@b'] });
+  expect(r.body.verdict.text).toContain('(no numbers yet for @b this week)');
+  expect(r.body.scorecard.find((m) => m.metric === 'totalFollowers').status).toBe('on_track');
+  expect(r.body.trend.map((t) => t.handleCount)).toEqual([3, 2]);
+  expect(r.body.worth.scope).toBe('instagram');
+  expect(r.body.worth.weeks.map((w) => w.leadsReported)).toEqual([14, 6]);
+  const yt = await ops.agent.get('/v1/marketing/summary?handle=@yt');
+  expect(yt.body.worth.scope).toBe('not_instagram');
+  expect(yt.body.worth.weeks.every((w) => w.leadsReported === null)).toBe(true);
 });
