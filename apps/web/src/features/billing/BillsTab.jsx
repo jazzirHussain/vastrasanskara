@@ -38,7 +38,7 @@ export function BillsTab() {
       render: (b) => (
         <div>
           <Text fw={600} className="vs-figures">
-            {b.number ?? 'Not issued yet'}
+            {b.number ?? b.quotation?.number ?? 'Not issued yet'}
           </Text>
           <Text size="sm" c="var(--vs-muted)">
             {b.customer.name}

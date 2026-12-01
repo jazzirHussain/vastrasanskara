@@ -177,13 +177,14 @@ function DraftForm({ invoice, allItems, onIssue, onReload }) {
     <Stack gap={0} maw={880}>
       <PageHeader title={quotationTitle(invoice)}>
         <Group gap="md" wrap="wrap" align="flex-end">
-          {invoice.quotation && <Text span>Date {shortDate(invoice.quotation.date)} · </Text>}
+          {invoice.quotation && <Text span>Date {shortDate(invoice.quotation.date)}</Text>}
           <TextInput
             type="date"
             label="Valid until"
             min={invoice.quotation?.date}
             value={form.validUntil}
-            onChange={(e) => update({ validUntil: e.currentTarget.value }, true)}
+            required
+            onChange={(e) => e.currentTarget.value && update({ validUntil: e.currentTarget.value }, true)}
           />
         </Group>
         <Who invoice={invoice} />

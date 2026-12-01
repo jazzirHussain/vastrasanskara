@@ -150,6 +150,7 @@ export function toInvoiceRowJson({ doc, customer, order }) {
     number: doc.number ?? null,
     date: doc.date ?? null,
     dueDate: doc.dueDate ?? null,
+    quotation: doc.quotation ? { number: doc.quotation.number, date: doc.quotation.date, validUntil: doc.quotation.validUntil } : null,
     customer,
     order,
     total,

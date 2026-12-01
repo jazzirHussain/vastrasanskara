@@ -523,8 +523,11 @@ test('the quotation is dated and its valid-until date is saved', async () => {
   renderApp('/bills/inv1');
   await screen.findByRole('heading', { name: 'Quotation V/QO/2627/0001', level: 1 });
   expect(screen.getByText(/Date Wed 28 Oct/)).toBeInTheDocument();
-  const until = screen.getByLabelText('Valid until');
+  const until = screen.getByLabelText(/Valid until/);
   expect(until).toHaveValue('2026-11-27');
+  fireEvent.change(until, { target: { value: '' } });
+  expect(until).toHaveValue('2026-11-27');
+  expect(puts).toHaveLength(0);
   fireEvent.change(until, { target: { value: '2026-12-15' } });
   await expect.poll(() => puts.length).toBe(1);
   expect(puts[0]).toMatchObject({ version: 0, validUntil: '2026-12-15' });

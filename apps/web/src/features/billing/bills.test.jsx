@@ -109,7 +109,7 @@ test('bills tab filters drafts and unpaid', async () => {
       const q = Object.fromEntries(new URL(request.url).searchParams);
       queries.push(q);
       const items =
-        q.status === 'draft' ? [billRow({ id: 'd1', status: 'draft', number: null, total: null, balance: null, payStatus: null })] : [billRow()];
+        q.status === 'draft' ? [billRow({ id: 'd1', status: 'draft', number: null, quotation: { number: 'V/QO/2627/0007', date: '2026-10-15', validUntil: '2026-10-22' }, total: null, balance: null, payStatus: null })] : [billRow()];
       return HttpResponse.json({ items, nextCursor: null });
     }),
   );
@@ -117,7 +117,7 @@ test('bills tab filters drafts and unpaid', async () => {
   expect(await screen.findByText('INV/2627/0001')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('radio', { name: 'Quotations' }));
   await expect.poll(() => queries.at(-1)).toMatchObject({ status: 'draft' });
-  expect(await screen.findByText('Not issued yet')).toBeInTheDocument();
+  expect(await screen.findByText('V/QO/2627/0007')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('radio', { name: 'Unpaid' }));
   await expect.poll(() => queries.at(-1)).toMatchObject({ status: 'issued', payStatus: 'unpaid' });
   await userEvent.click(screen.getByRole('radio', { name: 'Cancelled' }));

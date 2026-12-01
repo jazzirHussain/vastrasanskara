@@ -221,3 +221,12 @@ test('a user without money.view cannot download a quotation', async () => {
   const r = await d1.agent.get(`/v1/billing/invoices/${invoice.id}/quotation.pdf`);
   expect(r.status).toBe(403);
 });
+
+test('the bills list carries the quotation of a draft row', async () => {
+  const { ops, takeOrder } = await world();
+  freeze();
+  await draftFor(await takeOrder());
+  const res = await ops.agent.get('/v1/billing/invoices').query({ status: 'draft' });
+  expect(res.status).toBe(200);
+  expect(res.body.items[0].quotation).toEqual({ number: 'V/QO/2627/0001', date: '2026-10-15', validUntil: '2026-10-22' });
+});

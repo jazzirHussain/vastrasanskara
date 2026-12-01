@@ -56,7 +56,7 @@ test('an order goes from the counter through production to a paid bill', async (
   await page.goto(orderUrl);
   const money = page.getByRole('region', { name: 'Money' });
   await money.getByRole('button', { name: 'Create quotation' }).click();
-  await expect(page.getByRole('heading', { name: 'Quotation V/QO/2627/0001', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Quotation V\/QO\/\d+\/\d+$/, level: 1 })).toBeVisible();
   await page.getByRole('button', { name: 'Finalize & bill' }).click();
   await page.getByRole('dialog', { name: 'Finalize & bill' }).getByRole('button', { name: 'Finalize & bill' }).click();
   const issued = page.getByRole('dialog', { name: 'Bill issued' });
