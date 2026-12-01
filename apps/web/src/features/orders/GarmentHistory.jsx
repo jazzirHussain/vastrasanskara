@@ -12,6 +12,7 @@ const DONE_WORDS = {
   qc_pass: 'passed',
   qc_fail: 'failed',
   skip: 'skipped',
+  skip_to: 'skipped',
   sent_to_vendor: 'sent to a vendor',
   returned_from_vendor: 'back from the vendor',
   rework: 'sent back for rework',
@@ -22,6 +23,10 @@ function summary(e) {
   if (e.action === 'picked_up') return 'Handed over to the client';
   if (e.action === 'rejected') return 'Rejected by the client';
   if (e.action === 'alteration') return 'Alteration asked for';
+  if (e.action === 'skip_to') {
+    const skipped = (e.skippedStages ?? []).map(stageName).join(', ');
+    return `Skipped to ${stageName(e.targetStage)}${skipped ? ` — skipped ${skipped}` : ''}`;
+  }
   return `${stageName(e.stage)} ${DONE_WORDS[e.action]}`;
 }
 

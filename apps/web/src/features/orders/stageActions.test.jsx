@@ -266,3 +266,44 @@ test('not enough stock explains what to do', async () => {
   await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
   expect(await within(dialog).findByText('Only 1.5 m of Red silk is in stock. Receive the delivery first or change the quantity.')).toBeInTheDocument();
 });
+
+// --- Skip to a later stage ----------------------------------------------------------------------
+
+test('skip to lists only later stages, needs a reason and sends the target', async () => {
+  asDesigner();
+  const api = serve({ money: false, garment: { currentStage: 'pattern_making' } });
+  renderApp('/orders/o1');
+  const dialog = await openMore('Skip to…');
+  expect(within(dialog).getByText('Skip to a later stage', { exact: false })).toBeInTheDocument();
+  const options = within(within(dialog).getByLabelText('Skip to')).getAllByRole('option').map((o) => o.textContent);
+  expect(options).not.toContain('Materials ready');
+  expect(options).not.toContain('Pattern making');
+  expect(options).toContain('Ready for pickup');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  expect(await within(dialog).findByText('Say why')).toBeInTheDocument();
+  expect(within(dialog).getByText('Choose a stage to skip to')).toBeInTheDocument();
+  expect(api.posted()).toBeUndefined();
+  await userEvent.selectOptions(within(dialog).getByLabelText('Skip to'), 'handwork');
+  await userEvent.type(within(dialog).getByLabelText('Reason'), 'Plain lining');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await expect.poll(api.posted).toMatchObject({ action: 'skip_to', targetStage: 'handwork', reason: 'Plain lining' });
+});
+
+test('history shows where a skip to landed and what it skipped', async () => {
+  asDesigner();
+  serve({
+    money: false,
+    events: [
+      {
+        id: 'e1', stage: 'pattern_making', action: 'skip_to', targetStage: 'quality_check', skippedStages: ['pattern_making', 'handwork'],
+        at: '2026-11-14T05:00:00Z', workers: [], vendor: null, dueBackDate: null, reworkStage: null, reason: 'Rush job',
+        resolution: null, chargeable: false, remarks: '', photoKeys: [], by: { id: 'des1', name: 'Meera' },
+      },
+    ],
+  });
+  renderApp('/orders/o1');
+  await userEvent.click(await screen.findByRole('button', { name: 'History' }));
+  const item = await screen.findByRole('listitem', { name: /Skipped to/ });
+  expect(item.getAttribute('aria-label')).toBe('Skipped to Quality check — skipped Pattern making, Handwork');
+  expect(within(item).getByText('Rush job')).toBeInTheDocument();
+});

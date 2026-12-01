@@ -24,11 +24,11 @@ import { MaterialsUsed, plannedItems } from '../stock/MaterialsUsed.jsx';
 import { showQty } from '../stock/qty.js';
 import { useGarmentsMaterials } from '../stock/stockApi.js';
 import { useStageAction } from './ordersApi.js';
-import { actingStage, actionLabel, reworkTargets, stageName } from './stageSteps.js';
+import { actingStage, actionLabel, reworkTargets, skipToTargets, stageName } from './stageSteps.js';
 
 const WITH_WORKERS = new Set(['start', 'complete', 'qc_pass', 'qc_fail', 'rework', 'alteration']);
-const WITH_PHOTOS = new Set(['start', 'complete', 'qc_pass', 'qc_fail', 'rework', 'alteration', 'sent_to_vendor', 'returned_from_vendor', 'skip']);
-const WITH_REASON = new Set(['skip', 'rejected']);
+const WITH_PHOTOS = new Set(['start', 'complete', 'qc_pass', 'qc_fail', 'rework', 'alteration', 'sent_to_vendor', 'returned_from_vendor', 'skip', 'skip_to']);
+const WITH_REASON = new Set(['skip', 'skip_to', 'rejected']);
 const REWORK = new Set(['qc_fail', 'rework']);
 const CHARGEABLE = new Set(['qc_fail', 'rework', 'alteration']);
 
@@ -58,7 +58,7 @@ export function StageActionDialog({ action, garments, onClose, onDone }) {
   const workers = useWorkers({ active: true });
   const vendors = useVendors({ active: true });
   // Completing (or skipping) Materials ready uses the garments' planned materials.
-  const materialsStep = (action === 'complete' || action === 'skip') && actingStage(first, action) === 'materials_ready' && canUseMaterials(can);
+  const materialsStep = (action === 'complete' || action === 'skip' || action === 'skip_to') && actingStage(first, action) === 'materials_ready' && canUseMaterials(can);
   const materialCards = useGarmentsMaterials(materialsStep ? garments.map((g) => g.id) : []);
   const [materialsUsed, setMaterialsUsed] = useState([]);
   const [form, setForm] = useState({
@@ -67,6 +67,7 @@ export function StageActionDialog({ action, garments, onClose, onDone }) {
     photos: [],
     reason: '',
     reworkStage: '',
+    targetStage: '',
     vendorId: '',
     dueBackDate: '',
     readyBy: addDaysYmd(todayYmd(), 7),
@@ -84,6 +85,7 @@ export function StageActionDialog({ action, garments, onClose, onDone }) {
   function check() {
     const issues = {};
     if (WITH_REASON.has(action) && !form.reason.trim()) issues.reason = 'Say why';
+    if (action === 'skip_to' && !form.targetStage) issues.targetStage = 'Choose a stage to skip to';
     if (REWORK.has(action) && !form.reworkStage) issues.reworkStage = 'Choose the stage to rework';
     if (action === 'sent_to_vendor' && !form.vendorId) issues.vendorId = 'Choose a vendor';
     if (action === 'sent_to_vendor' && !form.dueBackDate) issues.dueBackDate = 'Choose the day it is due back';
@@ -101,6 +103,7 @@ export function StageActionDialog({ action, garments, onClose, onDone }) {
       ...(form.remarks.trim() && { remarks: form.remarks.trim() }),
       ...(form.photos.length > 0 && { photoKeys: keysOf(form.photos) }),
       ...(WITH_REASON.has(action) && { reason: form.reason.trim() }),
+      ...(action === 'skip_to' && { targetStage: form.targetStage }),
       ...(REWORK.has(action) && { reworkStage: form.reworkStage }),
       ...(action === 'sent_to_vendor' && { vendorId: form.vendorId, dueBackDate: form.dueBackDate }),
       ...(action === 'alteration' && { readyBy: form.readyBy }),
@@ -126,7 +129,7 @@ export function StageActionDialog({ action, garments, onClose, onDone }) {
   const subject = garments.length > 1 ? `${garments.length} garments` : first.garmentNo;
 
   return (
-    <Modal opened onClose={onClose} title={`${actionLabel(action, first)} · ${subject}`}>
+    <Modal opened onClose={onClose} title={`${action === 'skip_to' ? 'Skip to a later stage' : actionLabel(action, first)} · ${subject}`}>
       <form onSubmit={handleSubmit} noValidate>
         <Stack>
           {run.error && (
@@ -149,6 +152,15 @@ export function StageActionDialog({ action, garments, onClose, onDone }) {
                 )}
               </Group>
             </Alert>
+          )}
+          {action === 'skip_to' && (
+            <NativeSelect
+              label="Skip to"
+              value={form.targetStage}
+              onChange={(e) => set({ targetStage: e.currentTarget.value })}
+              data={[{ value: '', label: 'Choose a stage' }, ...skipToTargets(first).map((s) => ({ value: s, label: stageName(s) }))]}
+              error={missing.targetStage}
+            />
           )}
           {REWORK.has(action) && (
             <NativeSelect
