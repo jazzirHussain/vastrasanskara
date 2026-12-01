@@ -18,6 +18,9 @@ const stageEventSchema = new mongoose.Schema(
     dueBackDate: { type: String, default: null },
     readyBy: { type: String, default: null },
     reworkStage: { type: String, default: null },
+    // A skip_to: where the garment jumped to, and the stages it passed over.
+    targetStage: { type: String, default: null },
+    skippedStages: { type: [String], default: [] },
     reason: { type: String, default: null },
     resolution: { type: String, default: null },
     chargeable: { type: Boolean, default: false },

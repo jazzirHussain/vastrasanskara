@@ -17,6 +17,13 @@ test('skip needs a reason', () => {
   expect(ok({ action: 'skip', reason: 'Plain' })).toBe(true);
 });
 
+test('skip_to needs a reason and a target stage, and only skip_to takes a target', () => {
+  expect(ok({ action: 'skip_to', targetStage: 'tailors' })).toBe(false);
+  expect(ok({ action: 'skip_to', reason: 'Plain' })).toBe(false);
+  expect(ok({ action: 'skip_to', targetStage: 'tailors', reason: 'Plain' })).toBe(true);
+  expect(ok({ action: 'skip', targetStage: 'tailors', reason: 'Plain' })).toBe(false);
+});
+
 test('sent_to_vendor needs vendor and due-back date', () => {
   expect(ok({ action: 'sent_to_vendor', vendorId: id(2) })).toBe(false);
   expect(ok({ action: 'sent_to_vendor', dueBackDate: '2026-11-15' })).toBe(false);

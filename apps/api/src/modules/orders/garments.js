@@ -151,14 +151,14 @@ export function replanForAlteration({ garment, order }, { readyBy, settings }) {
 }
 
 /**
- * Saves a garment's new production state (from applyStageAction). A `skip` entry marks that
- * stage skipped in the plan. Stage changes are recorded as stage events, not audit entries.
+ * Saves a garment's new production state (from applyStageAction). A `skip` entry (or each of
+ * `skipMany`) marks that stage skipped in the plan. Stage changes are recorded as stage events, not audit entries.
  */
-export async function saveStageChange({ garment }, { skip, ...changes }, actor, session) {
-  if (skip) {
-    const entry = garment.stagePlan.find((s) => s.stage === skip.stage);
+export async function saveStageChange({ garment }, { skip, skipMany = [], ...changes }, actor, session) {
+  for (const { stage, reason } of skip ? [skip] : skipMany) {
+    const entry = garment.stagePlan.find((s) => s.stage === stage);
     entry.skipped = true;
-    entry.skipReason = skip.reason;
+    entry.skipReason = reason;
   }
   garment.set(changes);
   garment.updatedBy = actor.userId;
