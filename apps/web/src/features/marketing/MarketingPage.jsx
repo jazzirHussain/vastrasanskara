@@ -17,15 +17,15 @@ const ROUTINE =
 export function MarketingPage() {
   const { can } = useAuth();
   const [params, setParams] = useSearchParams();
-  const handle = params.get('handle') ?? '';
-  const summary = useMarketingSummary(handle);
+  const account = params.get('account') ?? '';
+  const summary = useMarketingSummary(account);
   const data = summary.data;
   const upload = can('marketing.write') && (
     <Button component={Link} to="/marketing/upload" leftSection={<IconUpload size={18} aria-hidden />}>
       Upload a week
     </Button>
   );
-  const empty = data && !data.latestWeek && !handle;
+  const empty = data && !data.latestWeek && !account;
 
   return (
     <Stack gap={0}>
@@ -44,19 +44,19 @@ export function MarketingPage() {
           <Group mb="md" align="flex-end">
             <NativeSelect
               label="Account"
-              value={handle}
+              value={account}
               onChange={(e) => {
                 const value = e.currentTarget.value;
-                setParams(value ? { handle: value } : {}, { replace: true });
+                setParams(value ? { account: value } : {}, { replace: true });
               }}
-              data={[{ value: '', label: 'All accounts' }, ...data.handles.map((h) => ({ value: h, label: h }))]}
+              data={[{ value: '', label: 'All accounts' }, ...data.accounts.map((a) => ({ value: a.id, label: a.label }))]}
               style={{ minWidth: 220 }}
             />
           </Group>
           <Verdict verdict={data.verdict} latestWeek={data.latestWeek} />
           <Scorecard items={data.scorecard} />
           {data.worth.weeks.length > 0 && <WorthCheck worth={data.worth} />}
-          {data.trend.length > 0 && <Trends trend={data.trend} coverage={handle ? null : data.coverage} />}
+          {data.trend.length > 0 && <Trends trend={data.trend} coverage={account ? null : data.coverage} />}
         </>
       )}
     </Stack>

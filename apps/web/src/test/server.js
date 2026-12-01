@@ -53,9 +53,9 @@ export const server = setupServer(
   // Marketing: no weeks uploaded (the Home tile of users who may see marketing).
   http.get('/v1/marketing/summary', () =>
     HttpResponse.json({
-      handles: [],
+      accounts: [],
       latestWeek: null,
-      coverage: { handles: [], missing: [], new: [] },
+      coverage: { accounts: [], missing: [], new: [] },
       scorecard: [],
       verdict: { met: 0, total: 0, text: 'Not enough weeks yet' },
       worth: { scope: 'instagram', weeks: [] },

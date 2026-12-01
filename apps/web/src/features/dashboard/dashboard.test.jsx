@@ -177,7 +177,7 @@ test('Home shows the marketing verdict with a link to the page', async () => {
   marketingServer();
   renderApp('/');
   const tile = await screen.findByRole('region', { name: 'Marketing' });
-  expect(await within(tile).findByText('Marketing is on track: 3 of 5 goals met this week')).toBeInTheDocument();
+  expect(await within(tile).findByText('Marketing is mostly on track: 3 of 5 goals met')).toBeInTheDocument();
   expect(within(tile).getByTestId('marketing-tone')).toHaveAttribute('data-tone', 'slipping');
   expect(within(tile).getByRole('link', { name: 'Open Marketing' })).toHaveAttribute('href', '/marketing');
 });

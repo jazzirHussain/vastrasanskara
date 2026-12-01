@@ -179,6 +179,7 @@ test('marketing: weekly goals save as marketingTargets, blank meaning no goal', 
   renderApp('/settings');
   await userEvent.click(await screen.findByRole('tab', { name: 'Marketing' }));
   expect(screen.getByLabelText('Posts per week')).toHaveValue('4');
+  expect(screen.getByText(/a number with a goal waits until every account has sent its numbers/)).toBeInTheDocument();
   await userEvent.clear(screen.getByLabelText('Posts per week'));
   await userEvent.type(screen.getByLabelText('Leads per week'), '6');
   await userEvent.type(screen.getByLabelText('Views per reel'), '1500');

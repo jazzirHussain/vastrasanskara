@@ -3,6 +3,9 @@ import { Button, Group, Paper, SimpleGrid, Table, Text } from '@mantine/core';
 import { LineChart } from '../../components/charts/LineChart.jsx';
 import { count, crossesYear, weekLabel } from './marketingApi.js';
 
+/** 'a', 'a and b', 'a, b and c'. */
+const listText = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
+
 const CHARTS = [
   ['totalFollowers', 'Total followers'],
   ['followersGained', 'Followers gained'],
@@ -17,19 +20,22 @@ const COLUMNS = [
   ['leads', 'Leads'],
   ['posts', 'Posts'],
   ['reels', 'Reels'],
-  ['handleCount', 'Accounts'],
+  ['accountCount', 'Accounts'],
 ];
 
 const NOT_COMPARABLE = 'not comparable (accounts changed)';
 
+const sameAccounts = (a, b) => a.accountCount === b.accountCount && (a.accounts ?? []).join() === (b.accounts ?? []).join();
+
 /**
  * Weeks whose totals cannot be compared with the week before in the all-accounts view (`coverage`
- * given): the number of accounts changed, or (latest week) an account is missing or new. Their sums
- * are left out of the charts so a missing account does not look like a collapse.
+ * given): the set of accounts changed (even one leaving as another joins), or (latest week) an
+ * account is missing or new. Their sums are left out of the charts so a missing account does not
+ * look like a collapse.
  */
 export function changedWeeks(trend, coverage) {
   if (!coverage) return new Set();
-  const skip = new Set(trend.filter((w, i) => i > 0 && w.handleCount !== trend[i - 1].handleCount).map((w) => w.weekStart));
+  const skip = new Set(trend.filter((w, i) => i > 0 && !sameAccounts(w, trend[i - 1])).map((w) => w.weekStart));
   if (trend.length > 1 && (coverage.missing.length || coverage.new.length)) skip.add(trend.at(-1).weekStart);
   return skip;
 }
@@ -40,8 +46,8 @@ export function Trends({ trend, coverage }) {
   const skipped = changedWeeks(trend, coverage);
   const who = coverage
     ? [
-        coverage.missing.length ? `${coverage.missing.join(', ')} sent no numbers for the latest week` : null,
-        coverage.new.length ? `${coverage.new.join(', ')} ${coverage.new.length === 1 ? 'is' : 'are'} new` : null,
+        coverage.missing.length ? `${listText(coverage.missing)} sent no numbers for the latest week` : null,
+        coverage.new.length ? `${listText(coverage.new)} ${coverage.new.length === 1 ? 'is' : 'are'} new` : null,
       ].filter(Boolean)
     : [];
   const skippedLabels = trend.filter((w) => skipped.has(w.weekStart)).map((w) => weekLabel(w.weekStart, withYear));

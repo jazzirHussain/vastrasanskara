@@ -7,11 +7,14 @@ import { IMPORT_MAX_BYTES, spreadsheetType } from '../imports/importsApi.js';
 export const MARKETING_KEY = ['marketing'];
 export const MARKETING_MAX_BYTES = IMPORT_MAX_BYTES;
 
-/** GET /v1/marketing/summary for one account (or all when `handle` is empty), last 12 weeks. */
-export function useMarketingSummary(handle, { enabled = true } = {}) {
+/**
+ * GET /v1/marketing/summary for one account (`account` is its id, 'Instagram|@handle') or all
+ * when empty, last 12 weeks.
+ */
+export function useMarketingSummary(account, { enabled = true } = {}) {
   return useQuery({
-    queryKey: [...MARKETING_KEY, 'summary', handle || null],
-    queryFn: () => apiFetch('/v1/marketing/summary', { query: handle ? { handle } : {} }),
+    queryKey: [...MARKETING_KEY, 'summary', account || null],
+    queryFn: () => apiFetch('/v1/marketing/summary', { query: account ? { account } : {} }),
     staleTime: 60_000,
     enabled,
   });
@@ -64,7 +67,7 @@ export function verdictTone({ met, total }) {
   return met * 2 >= total ? 'slipping' : 'off_track';
 }
 
-/** The verdict banner's words per tone, matching the API's headline ('is on track' when at least half are met). */
+/** The verdict banner's words per tone, matching the API's headline (on track / mostly on track / needs attention). */
 export const VERDICT_WORDS = { on_track: 'On track', slipping: 'Mostly on track', off_track: 'Needs attention', no_data: 'Not scored yet' };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

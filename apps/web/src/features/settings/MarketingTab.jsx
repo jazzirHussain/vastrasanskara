@@ -14,7 +14,7 @@ export function MarketingTab({ values, set, errors }) {
   return (
     <Stack gap="md">
       <Text size="sm" c="var(--vs-muted)">
-        Weekly goals for the whole team, all accounts together. Leave a goal blank to judge that number against its 4-week average instead.
+        Weekly goals for the whole team, all accounts together. Leave a goal blank to judge that number against its 4-week average instead. When an account is missing or new in the latest week, a number with a goal waits until every account has sent its numbers for two weeks running.
       </Text>
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
         {TARGETS.map(([key, label]) => (

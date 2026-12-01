@@ -1,14 +1,17 @@
 import { http, HttpResponse } from 'msw';
 import { server } from './server.js';
 
+const account = (platform, handle) => ({ id: `${platform}|${handle}`, platform, handle, label: `${platform} · ${handle}` });
+const IG = ['Instagram|@vastrasanskara', 'Instagram|@vs_bridal'];
+
 const item = (metric, label, value, previous, avg4, target, status, reason) => ({ metric, label, value, previous, avg4, target, status, reason });
 
-/** GET /v1/marketing/summary as the API answers it for two weeks of two accounts. */
+/** GET /v1/marketing/summary as the API answers it for two weeks of two accounts (a third, on Facebook, has older weeks). */
 export function marketingSummary(fields = {}) {
   return {
-    handles: ['@vastrasanskara', '@vs_bridal'],
+    accounts: [account('Facebook', '@vastrasanskara'), account('Instagram', '@vastrasanskara'), account('Instagram', '@vs_bridal')],
     latestWeek: '2026-11-23',
-    coverage: { handles: ['@vastrasanskara', '@vs_bridal'], missing: [], new: [] },
+    coverage: { accounts: ['Instagram · @vastrasanskara', 'Instagram · @vs_bridal'], missing: [], new: [] },
     scorecard: [
       item('posts', 'Posts published', 6, 3, 3, 6, 'on_track', '6 against a goal of 6'),
       item('reels', 'Reels published', 3, 4, 4, 4, 'slipping', '3 is within 80% of the goal of 4'),
@@ -17,7 +20,7 @@ export function marketingSummary(fields = {}) {
       item('leads', 'Leads generated', 7, 5, 5, 5, 'on_track', '7 against a goal of 5'),
       item('totalFollowers', 'Total followers', 2060, 2000, 2000, null, 'on_track', '2060 is at or above the 4-week average of 2000'),
     ],
-    verdict: { met: 3, total: 5, text: 'Marketing is on track: 3 of 5 goals met this week' },
+    verdict: { met: 3, total: 5, text: 'Marketing is mostly on track: 3 of 5 goals met' },
     worth: {
       scope: 'instagram',
       weeks: [
@@ -26,8 +29,8 @@ export function marketingSummary(fields = {}) {
       ],
     },
     trend: [
-      { weekStart: '2026-11-16', totalFollowers: 2000, followersGained: 40, viewsPerReel: 2000, leads: 5, posts: 3, reels: 4, handleCount: 2 },
-      { weekStart: '2026-11-23', totalFollowers: 2060, followersGained: 60, viewsPerReel: 900, leads: 7, posts: 6, reels: 3, handleCount: 2 },
+      { weekStart: '2026-11-16', totalFollowers: 2000, followersGained: 40, viewsPerReel: 2000, leads: 5, posts: 3, reels: 4, accountCount: 2, accounts: IG },
+      { weekStart: '2026-11-23', totalFollowers: 2060, followersGained: 60, viewsPerReel: 900, leads: 7, posts: 6, reels: 3, accountCount: 2, accounts: IG },
     ],
     ...fields,
   };
@@ -36,9 +39,9 @@ export function marketingSummary(fields = {}) {
 /** The summary of a branch with no weeks uploaded. */
 export const emptyMarketing = () =>
   marketingSummary({
-    handles: [],
+    accounts: [],
     latestWeek: null,
-    coverage: { handles: [], missing: [], new: [] },
+    coverage: { accounts: [], missing: [], new: [] },
     scorecard: marketingSummary().scorecard.map((m) => ({ ...m, value: null, previous: null, avg4: null, target: null, status: 'no_data', reason: 'Not enough weeks yet' })),
     verdict: { met: 0, total: 0, text: 'Not enough weeks yet' },
     worth: { scope: 'instagram', weeks: [] },
@@ -46,7 +49,7 @@ export const emptyMarketing = () =>
   });
 
 /**
- * MSW handlers for the marketing page and upload. `summary(handle)` answers the summary;
+ * MSW handlers for the marketing page and upload. `summary(account)` answers the summary;
  * `preview` answers the preview. Answers what it saw: { summaries, uploads, previews, saves, downloads }.
  */
 export function marketingServer({ summary = () => marketingSummary(), preview } = {}) {
@@ -61,9 +64,9 @@ export function marketingServer({ summary = () => marketingSummary(), preview } 
   };
   server.use(
     http.get('/v1/marketing/summary', ({ request }) => {
-      const handle = new URL(request.url).searchParams.get('handle');
-      seen.summaries.push(handle);
-      return HttpResponse.json(summary(handle));
+      const account = new URL(request.url).searchParams.get('account');
+      seen.summaries.push(account);
+      return HttpResponse.json(summary(account));
     }),
     http.get('/v1/marketing/template.xlsx', () => {
       seen.downloads += 1;

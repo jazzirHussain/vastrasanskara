@@ -10,12 +10,12 @@ import { MARKETING_MAX_BYTES, downloadMarketingTemplate, usePreviewWeek, useSave
 const hidden = { position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0 0 0 0)', border: 0 };
 const ROW_STATUS = { ready: ['Ready', 'on_track'], replace: ['Will replace the stored numbers', 'slipping'], error: [null, 'off_track'] };
 
-/** "Row 3 · @vs_bridal · week of 23 Nov — Will replace the stored numbers" / "Row 4 — Total followers: …". */
+/** "Row 3 · Instagram · @vs_bridal · week of 23 Nov — Will replace the stored numbers" / "Row 4 — Total followers: …". */
 export function rowText(row) {
   if (row.status === 'error') {
     return `Row ${row.rowNo} — ${row.errors.map((e) => (e.column ? `${e.column}: ${e.message}` : e.message)).join(' ')}`;
   }
-  return `Row ${row.rowNo} · ${row.data.handle} · week of ${weekLabel(row.data.weekStart)} — ${ROW_STATUS[row.status][0]}`;
+  return `Row ${row.rowNo} · ${row.data.platform} · ${row.data.handle} · week of ${weekLabel(row.data.weekStart)} — ${ROW_STATUS[row.status][0]}`;
 }
 
 const countsText = ({ ready, replace, error }) => `${ready} ready · ${replace} will replace · ${error} ${error === 1 ? 'needs' : 'need'} fixing`;
@@ -66,7 +66,7 @@ export function UploadWeek() {
       </PageHeader>
       <Paper withBorder radius="md" p="md">
         <Text mb="sm">
-          The marketing team fills one row per account for the week (Monday to Sunday). Uploading the same account and week again replaces its numbers, so a corrected sheet can simply be uploaded again.
+          The marketing team fills one row per account for the week (Monday to Sunday). An account is a platform and handle, so the same handle on Instagram and Facebook is two rows. Uploading the same account and week again replaces its numbers, so a corrected sheet can simply be uploaded again.
         </Text>
         <Group gap="sm">
           <Button variant="outline" leftSection={<IconDownload size={18} aria-hidden />} onClick={template}>

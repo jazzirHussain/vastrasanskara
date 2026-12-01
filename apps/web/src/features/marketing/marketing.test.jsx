@@ -17,7 +17,7 @@ test('the page leads with the verdict and one card per number with its status', 
   marketingServer();
   renderApp('/marketing');
   const verdict = await screen.findByRole('region', { name: 'Verdict' });
-  expect(within(verdict).getByText('Marketing is on track: 3 of 5 goals met this week')).toBeInTheDocument();
+  expect(within(verdict).getByText('Marketing is mostly on track: 3 of 5 goals met')).toBeInTheDocument();
   expect(verdict).toHaveAttribute('data-tone', 'slipping');
 
   const cards = screen.getAllByRole('article');
@@ -39,14 +39,21 @@ test('the page leads with the verdict and one card per number with its status', 
   expect(within(views).queryByText(/^Goal/)).toBeNull();
 });
 
-test('choosing an account asks for its numbers', async () => {
+test('accounts are listed by platform and handle; choosing one asks for its numbers', async () => {
   asOwner();
   const seen = marketingServer();
   renderApp('/marketing');
   await screen.findByRole('region', { name: 'Verdict' });
-  await userEvent.selectOptions(screen.getByLabelText('Account'), '@vs_bridal');
-  await expect.poll(() => seen.summaries.at(-1)).toBe('@vs_bridal');
-  expect(seen.summaries).toEqual([null, '@vs_bridal']);
+  const picker = screen.getByLabelText('Account');
+  expect(within(picker).getAllByRole('option').map((o) => o.textContent)).toEqual([
+    'All accounts',
+    'Facebook · @vastrasanskara',
+    'Instagram · @vastrasanskara',
+    'Instagram · @vs_bridal',
+  ]);
+  await userEvent.selectOptions(picker, 'Facebook · @vastrasanskara');
+  await expect.poll(() => seen.summaries.at(-1)).toBe('Facebook|@vastrasanskara');
+  expect(seen.summaries).toEqual([null, 'Facebook|@vastrasanskara']);
 });
 
 test('the worth check compares reported leads with enquiries and orders', async () => {
@@ -108,8 +115,8 @@ test('uploading a week: template, preview with errors, save with an Idempotency-
   expect(seen.previews[0]).toEqual({ fileKey: 'b1/marketing_sheet/2026/abc.xlsx', fileName: 'week.xlsx' });
 
   const list = await screen.findByRole('list', { name: 'Rows' });
-  expect(within(list).getByText('Row 2 · @vastrasanskara · week of 30 Nov — Ready')).toBeInTheDocument();
-  expect(within(list).getByText('Row 3 · @vs_bridal · week of 23 Nov — Will replace the stored numbers')).toBeInTheDocument();
+  expect(within(list).getByText('Row 2 · Instagram · @vastrasanskara · week of 30 Nov — Ready')).toBeInTheDocument();
+  expect(within(list).getByText('Row 3 · Instagram · @vs_bridal · week of 23 Nov — Will replace the stored numbers')).toBeInTheDocument();
   expect(within(list).getByText('Row 4 — Total followers: Write a whole number, 0 or more.')).toBeInTheDocument();
   expect(screen.getByText('1 ready · 1 will replace · 1 needs fixing')).toBeInTheDocument();
 
@@ -137,12 +144,12 @@ test('designers have no Marketing menu', async () => {
 
 test('reasons read with grouped figures and a missing or new account is flagged on the trends', async () => {
   asOwner();
-  marketingServer({ summary: () => marketingSummary({ coverage: { handles: ['@vastrasanskara', '@vs_bridal', '@vs_yt'], missing: ['@vs_bridal'], new: ['@vs_yt'] } }) });
+  marketingServer({ summary: () => marketingSummary({ coverage: { accounts: ['Instagram · @vastrasanskara'], missing: ['Instagram · @vs_bridal'], new: ['YouTube · @vs_yt'] } }) });
   renderApp('/marketing');
   const views = await screen.findByRole('article', { name: 'Views per reel' });
   expect(within(views).getByText('900 is below 90% of the 4-week average of 2,000')).toBeInTheDocument();
   const trends = screen.getByRole('region', { name: 'Trends' });
-  expect(within(trends).getByText(/@vs_bridal sent no numbers for the latest week and @vs_yt is new. 23 Nov is left out of the charts/)).toBeInTheDocument();
+  expect(within(trends).getByText(/Instagram · @vs_bridal sent no numbers for the latest week and YouTube · @vs_yt is new. 23 Nov is left out of the charts/)).toBeInTheDocument();
 });
 
 test.each([
@@ -161,7 +168,7 @@ test.each([
 test('a week whose set of accounts changed is left out of the charts but kept in the table', async () => {
   asOwner();
   const trend = marketingSummary().trend;
-  trend[1] = { ...trend[1], totalFollowers: 1200, handleCount: 1 };
+  trend[1] = { ...trend[1], totalFollowers: 1200, accountCount: 1, accounts: ['Instagram|@vastrasanskara'] };
   marketingServer({ summary: () => marketingSummary({ trend }) });
   renderApp('/marketing');
   const trends = await screen.findByRole('region', { name: 'Trends' });
@@ -171,6 +178,17 @@ test('a week whose set of accounts changed is left out of the charts but kept in
   expect(within(trends).getByText(/23 Nov is left out of the charts/)).toBeInTheDocument();
   await userEvent.click(within(trends).getByRole('button', { name: 'Show as table' }));
   expect(within(trends).getAllByRole('row')[2]).toHaveTextContent('1,200');
+});
+
+test('a week where one account left and another joined (same count) is still left out of the charts', async () => {
+  asOwner();
+  const trend = marketingSummary().trend;
+  trend[1] = { ...trend[1], accounts: ['Facebook|@vastrasanskara', 'Instagram|@vastrasanskara'] };
+  marketingServer({ summary: () => marketingSummary({ trend }) });
+  renderApp('/marketing');
+  const trends = await screen.findByRole('region', { name: 'Trends' });
+  const chart = within(trends).getByRole('group', { name: 'Leads' });
+  expect(within(chart).getByRole('button', { name: '23 Nov: not comparable (accounts changed)' })).toBeInTheDocument();
 });
 
 test('week labels carry the year when the weeks cross into a new year', async () => {
