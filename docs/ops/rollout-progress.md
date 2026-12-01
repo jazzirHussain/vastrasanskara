@@ -4,7 +4,7 @@ Live log of the go-live, stage by stage. The step-by-step reference is
 [`infrastructure.md`](infrastructure.md) (sections referenced below); this file records **what has
 actually been done, the decisions taken, and what comes next**. Update it at the end of every stage.
 
-Last updated: 2026-12-02 (Stages 0, 1, 2, 3, 6 done; 4 and 5 partly done; 7 blocked on AWS account verification)
+Last updated: 2026-12-02 (Stages 0, 1, 2, 3, 6 done; 4 done except nginx has no release yet; 5 pending AWS review; 7 blocked on AWS account verification; 8 API live)
 
 ## Decisions
 
@@ -32,7 +32,7 @@ Last updated: 2026-12-02 (Stages 0, 1, 2, 3, 6 done; 4 and 5 partly done; 7 bloc
 | 5 | Email: SES domain, DKIM/SPF/DMARC, production access (§6) | ⏳ Domain verified and DKIM SUCCESS 2026-12-02; production access request PENDING (AWS review); DMARC duplicate removed |
 | 6 | Configuration: SSM parameters `/vastrasanskara/prod/*` (§7) | ✅ Done 2026-12-02 (13 parameters) |
 | 7 | Web hosting: S3 + CloudFront + headers (§2) | ⏳ Blocked 2026-12-02: CloudFront needs account verification (AWS Support). Bucket, OAC and headers policy are done |
-| 8 | GitHub OIDC deploy role + `production` environment, first deploy, bootstrap owner (§9, §10) | ⏳ AWS side done 2026-12-02 (OIDC provider, role `vastrasanskara-prod-github-deploy`); GitHub environment confirmed; `main` pushed 2026-12-02 (commit 154ce45); first deploy blocked by CI (see Stage 8 notes) |
+| 8 | GitHub OIDC deploy role + `production` environment, first deploy, bootstrap owner (§9, §10) | ⏳ First API deploy LIVE 2026-12-02 (commit 7511e1b): `https://api.vastrasanskara.com/v1/health` → db ok, worker ok. Web build uploaded to S3. Still to do: CloudFront ID variable (Stage 7), bootstrap owner (§10) |
 | 9 | Monitoring: CloudWatch agent, health check, job-failure alarm, EC2 recovery, EBS snapshots (§8) | ⬜ |
 
 ## Done so far
@@ -56,7 +56,17 @@ Last updated: 2026-12-02 (Stages 0, 1, 2, 3, 6 done; 4 and 5 partly done; 7 bloc
   |---|---|---|
   | CNAME | `_ffb95d88f059fe8ce0b5b623094993c1.app` | `_917f1c77e2678ff8245e101dd5d49994.wzccmgtwzk.acm-validations.aws.` |
 
-### Stage 8 — 2026-12-02 (partial)
+### Stage 8 — 2026-12-02 (partial, API live)
+- Live: `https://api.vastrasanskara.com/v1/health` → `{"db":"ok","worker":"ok"}`. Deploy run for commit `7511e1b`: CI test and e2e pass, API deployed over SSM, web uploaded to S3. Only "Invalidate CloudFront" fails (no distribution yet).
+- Fixes made on the way: CI lint (unused variable), a web test that leaked the saved Home filter between tests (CI runs Node 22; the local machine runs Node 26), the IAM trust subject (this repo uses immutable GitHub IDs: `repo:jazzirHussain@69746137/vastrasanskara@1465738071:environment:production`), the server had no `deploy` user or checkout (created 2026-12-02, guide §5.6), and the deploy script ran the logger before NODE_ENV was set (`export NODE_ENV=production` in `main`).
+- GitHub variable `CLOUDFRONT_DISTRIBUTION_ID` was set to `i`, not a distribution ID. Clear it until Stage 7 is done.
+- Still to do: bootstrap owner (guide §10, run by the user on the instance, password not in chat); CloudFront variable after Stage 7.
+- Earlier note: GitHub Actions was disabled at the first push (no run was created for it). Enabled 2026-12-02. Deploy runs before the fixes:
+  - `3724dfa`: CI failed at lint. Fixed in `e0a55e8`.
+  - `e0a55e8`: CI test failed in 3 web dashboard tests, fixed in `aa45c8c` / `bc0da39`.
+  - `abf7342`: AWS login failed on the trust subject. Fixed.
+  - `dd8ff13`: SSM deploy failed (no `deploy` user). Fixed.
+  - `7511e1b`: API live.
 - GitHub OIDC provider `token.actions.githubusercontent.com` created in account 907525912463.
 - Role `vastrasanskara-prod-github-deploy`: trusted only for `repo:jazzirHussain/vastrasanskara:environment:production`. Permissions: web bucket write/delete/list, CloudFront invalidation (`*` for now, narrow to the distribution after Stage 7), SSM SendCommand on instance `i-0f08669c0d923b113` and AWS-RunShellScript, SSM GetCommandInvocation.
 - The repo is public, so the server needs no deploy key.
