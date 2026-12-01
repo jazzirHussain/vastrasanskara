@@ -17,7 +17,8 @@
     "dev:api": "npm run dev --workspace @vs/api",
     "dev:worker": "npm run dev:worker --workspace @vs/api",
     "dev:web": "npm run dev --workspace @vs/web",
-    "e2e": "playwright test -c apps/e2e/playwright.config.js"
+    "e2e": "playwright test -c apps/e2e/playwright.config.js",
+    "build:web": "npm run build --workspace @vs/web"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
