@@ -36,6 +36,17 @@ const expenseCategories = z
     if (!cats.some((c) => c.active)) ctx.addIssue({ code: 'custom', message: 'Keep at least one category showing' });
   });
 
+// Weekly marketing goals; null means no goal for that number.
+const marketingTarget = z.int().min(0).max(1_000_000_000).nullable();
+export const MARKETING_TARGET_KEYS = Object.freeze(['posts', 'reels', 'followersGained', 'viewsPerReel', 'leads']);
+const marketingTargets = z.strictObject({
+  posts: marketingTarget,
+  reels: marketingTarget,
+  followersGained: marketingTarget,
+  viewsPerReel: marketingTarget,
+  leads: marketingTarget,
+});
+
 const settingsFields = z.strictObject({
   advancePercent: z.int().min(0).max(100),
   billDueDays: z.int().min(0).max(365),
@@ -68,6 +79,7 @@ const settingsFields = z.strictObject({
   closingTime: hhmm,
   garmentTypes,
   expenseCategories,
+  marketingTargets,
 });
 
 // Free appointment times are offered from the opening to the closing time.
@@ -93,6 +105,7 @@ const NIGHT = { start: '21:00', end: '09:00' };
 
 export const DEFAULT_SETTINGS = Object.freeze({
   expenseCategories: DEFAULT_EXPENSE_CATEGORIES.map((c) => ({ ...c })),
+  marketingTargets: { posts: null, reels: null, followersGained: null, viewsPerReel: null, leads: null },
   advancePercent: 100,
   billDueDays: 0,
   quotationValidityDays: 7,

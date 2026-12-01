@@ -51,3 +51,12 @@ test('category keys and labels are unique and one stays active', () => {
   expect(ok(cats(['A b', 'Alpha']))).toBe(false);
   expect(ok({ expenseCategories: [] })).toBe(false);
 });
+
+test('marketing targets default to none and accept whole numbers or null', () => {
+  expect(DEFAULT_SETTINGS.marketingTargets).toEqual({ posts: null, reels: null, followersGained: null, viewsPerReel: null, leads: null });
+  const ok = { posts: 5, reels: 3, followersGained: 50, viewsPerReel: 2000, leads: 0 };
+  expect(settingsPatchSchema.safeParse({ marketingTargets: ok }).success).toBe(true);
+  expect(settingsPatchSchema.safeParse({ marketingTargets: { ...ok, posts: -1 } }).success).toBe(false);
+  expect(settingsPatchSchema.safeParse({ marketingTargets: { ...ok, reels: 1.5 } }).success).toBe(false);
+  expect(settingsPatchSchema.safeParse({ marketingTargets: { ...ok, extra: 1 } }).success).toBe(false);
+});

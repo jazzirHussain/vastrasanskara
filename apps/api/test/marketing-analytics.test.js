@@ -1,0 +1,114 @@
+import { test, expect } from 'vitest';
+import { useTestDb } from './helpers/db.js';
+import { buildTestApp, loginAs } from './helpers/app.js';
+import { frontOfficeHelpers } from './helpers/frontOffice.js';
+import { MarketingWeek } from '../src/modules/marketing/model.js';
+import { Enquiry } from '../src/modules/enquiries/model.js';
+import { aggregateWeeks, scoreMetric, buildScorecard, verdictOf } from '../src/modules/marketing/analytics.js';
+
+const wk = (weekStart, o = {}) => ({ weekStart, handle: '@a', posts: 4, reels: 2, followersGained: 30, totalFollowers: 1000, reelViews: 4000, leads: 5, ...o });
+
+test('aggregateWeeks sums handles per week, derives views per reel and skips zero reels', () => {
+  const rows = [wk('2026-11-23'), wk('2026-11-23', { handle: '@b', reels: 0, reelViews: 100, totalFollowers: 500 }), wk('2026-11-16', { reels: 0 })];
+  const weeks = aggregateWeeks(rows);
+  expect(weeks.map((w) => w.weekStart)).toEqual(['2026-11-16', '2026-11-23']);
+  expect(weeks[1]).toMatchObject({ posts: 8, reels: 2, totalFollowers: 1500, reelViews: 4100, viewsPerReel: 2050, leads: 10 });
+  expect(weeks[0].viewsPerReel).toBeNull();
+});
+
+test('scoreMetric with a target: on track, slipping at 80%, off track', () => {
+  expect(scoreMetric({ value: 5, target: 5, avg4: 1 }).status).toBe('on_track');
+  expect(scoreMetric({ value: 4, target: 5, avg4: 1 }).status).toBe('slipping');
+  expect(scoreMetric({ value: 3, target: 5, avg4: 1 }).status).toBe('off_track');
+});
+test('scoreMetric without a target compares with the 4-week average (90% slipping)', () => {
+  expect(scoreMetric({ value: 10, target: null, avg4: 10 }).status).toBe('on_track');
+  expect(scoreMetric({ value: 9, target: null, avg4: 10 }).status).toBe('slipping');
+  expect(scoreMetric({ value: 8, target: null, avg4: 10 }).status).toBe('off_track');
+  expect(scoreMetric({ value: 0, target: null, avg4: 0 }).status).toBe('on_track');
+});
+test('scoreMetric: a missing value or baseline is no_data', () => {
+  expect(scoreMetric({ value: null, target: 5, avg4: 1 }).status).toBe('no_data');
+  expect(scoreMetric({ value: 3, target: null, avg4: null }).status).toBe('no_data');
+});
+
+test('a single week gives no_data everywhere and a plain verdict', () => {
+  const card = buildScorecard(aggregateWeeks([wk('2026-11-23')]), {});
+  expect(card).toHaveLength(6);
+  expect(card.every((m) => m.status === 'no_data' && m.reason === 'Not enough weeks yet')).toBe(true);
+  expect(verdictOf(card)).toMatchObject({ met: 0, total: 0 });
+});
+
+test('the scorecard never targets total followers and says "previous upload" across a gap', () => {
+  const weeks = aggregateWeeks([wk('2026-11-02'), wk('2026-11-23', { totalFollowers: 1200 })]);
+  const card = buildScorecard(weeks, { posts: 4, reels: null, followersGained: null, viewsPerReel: null, leads: null });
+  const byKey = Object.fromEntries(card.map((m) => [m.metric, m]));
+  expect(byKey.totalFollowers).toMatchObject({ target: null, value: 1200, previous: 1000, status: 'on_track' });
+  expect(byKey.posts).toMatchObject({ target: 4, status: 'on_track' });
+  expect(byKey.posts.reason).toContain('previous upload');
+  expect(JSON.stringify(card)).not.toMatch(/NaN|Infinity/);
+});
+
+test('verdict text', () => {
+  const m = (status) => ({ metric: 'posts', status });
+  expect(verdictOf([m('on_track'), m('on_track'), m('off_track')]).text).toBe('Marketing is on track: 2 of 3 goals met this week');
+  expect(verdictOf([m('on_track'), m('off_track'), m('slipping')]).text).toBe('Marketing needs attention: 1 of 3 goals met this week');
+  expect(verdictOf([m('on_track'), m('off_track')]).text).toBe('Marketing is on track: 1 of 2 goals met this week');
+});
+
+// --- route ---
+useTestDb();
+const app = buildTestApp();
+const { world, addEnquiry } = frontOfficeHelpers(app);
+
+async function seed(branchId, rows) {
+  await MarketingWeek.insertMany(rows.map((r) => ({ branchId, platform: 'Instagram', upload: { at: new Date() }, ...wk(r.weekStart), ...r })));
+}
+
+test('summary: scorecard, targets, trend, handles and worth counts', async () => {
+  const { admin, ops, branchId } = await world();
+  await seed(branchId, [
+    { weekStart: '2026-11-16', posts: 3, leads: 4 },
+    { weekStart: '2026-11-23', posts: 5, leads: 6 },
+    { weekStart: '2026-11-23', handle: '@b', posts: 1, leads: 1 },
+  ]);
+  const put = await admin.agent.put('/v1/settings').send({ marketingTargets: { posts: 6, reels: null, followersGained: null, viewsPerReel: null, leads: null } });
+  expect(put.status, JSON.stringify(put.body)).toBe(200);
+  // two Instagram enquiries in the week of 23 Nov (one converted), one other-source, one in the previous week
+  let n = 0;
+  const mk = (o) => ({ branchId, name: 'X', searchName: 'x', phone: `+91980000000${++n}`, enquiryDate: '2026-11-24', source: 'instagram', ...o });
+  await Enquiry.insertMany([
+    mk({}),
+    mk({ enquiryDate: '2026-11-29', status: 'converted', isOpen: false, convertedOrderId: admin.user.branchId }),
+    mk({ source: 'referral' }),
+    mk({ enquiryDate: '2026-11-17' }),
+    mk({ enquiryDate: '2026-11-30' }),
+  ]);
+  const r = await ops.agent.get('/v1/marketing/summary');
+  expect(r.status, JSON.stringify(r.body)).toBe(200);
+  expect(r.body.handles).toEqual(['@a', '@b']);
+  expect(r.body.latestWeek).toBe('2026-11-23');
+  const posts = r.body.scorecard.find((m) => m.metric === 'posts');
+  expect(posts).toMatchObject({ value: 6, previous: 3, target: 6, status: 'on_track' });
+  expect(r.body.verdict.total).toBeGreaterThan(0);
+  expect(r.body.trend.map((t) => t.weekStart)).toEqual(['2026-11-16', '2026-11-23']);
+  expect(r.body.worth.weeks).toEqual([
+    { weekStart: '2026-11-16', leadsReported: 4, enquiries: 1, orders: 0 },
+    { weekStart: '2026-11-23', leadsReported: 7, enquiries: 2, orders: 1 },
+  ]);
+  const one = await ops.agent.get('/v1/marketing/summary?handle=@B');
+  expect(one.body.trend).toHaveLength(1);
+  expect(one.body.scorecard[0].status).toBe('no_data');
+});
+
+test('summary: empty, validation and permissions', async () => {
+  const ops = await loginAs(app, { roles: ['operations'] });
+  const designer = await loginAs(app, { roles: ['designer'] });
+  const r = await ops.agent.get('/v1/marketing/summary');
+  expect(r.status).toBe(200);
+  expect(r.body).toMatchObject({ handles: [], latestWeek: null, trend: [], worth: { weeks: [] } });
+  expect(r.body.scorecard.every((m) => m.status === 'no_data')).toBe(true);
+  expect((await ops.agent.get('/v1/marketing/summary?weeks=3')).status).toBe(400);
+  expect((await ops.agent.get('/v1/marketing/summary?weeks=53')).status).toBe(400);
+  expect((await designer.agent.get('/v1/marketing/summary')).status).toBe(403);
+});

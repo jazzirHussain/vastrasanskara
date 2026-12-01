@@ -10,6 +10,7 @@ import { Enquiry } from './model.js';
 
 export {
   conversionMatch,
+  enquiriesBySourcePerDay,
   enquiryConversionBySource,
   enquiryIdsForCustomer,
   enquiryListFilter,

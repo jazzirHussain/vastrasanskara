@@ -2,6 +2,10 @@ import { Readable } from 'node:stream';
 import { AppError, validationError } from '../../core/errors.js';
 import { clock } from '../../clock.js';
 import { MarketingWeek } from './model.js';
+import { addDaysYmd } from '@vs/shared';
+import { enquiriesBySourcePerDay } from '../enquiries/service.js';
+import { readSettings } from '../settings/service.js';
+import { aggregateWeeks, buildScorecard, trendOf, verdictOf, worthOf } from './analytics.js';
 import { readMarketingFile } from './sheet.js';
 
 const FILE_PREFIX = 'marketing_sheet';
@@ -75,4 +79,25 @@ export async function saveUpload(branchId, input, actor, { storage }) {
     }));
   if (ops.length) await MarketingWeek.bulkWrite(ops, { ordered: true });
   return { counts: result.counts };
+}
+
+/**
+ * The Marketing page's figures: scorecard for the latest stored week, goals verdict, worth check
+ * against Instagram enquiries and orders, and the weekly trend. `handle` narrows to one account;
+ * otherwise every account is summed. Read-only.
+ */
+export async function marketingSummary(branchId, { handle, weeks = 12 } = {}) {
+  const handles = (await MarketingWeek.distinct('handle', { branchId })).sort();
+  const filter = { branchId, ...(handle && { handle: handle.toLowerCase() }) };
+  const newest = await MarketingWeek.findOne(filter, { weekStart: 1 }).sort({ weekStart: -1 }).lean();
+  const targets = (await readSettings(branchId)).marketingTargets;
+  if (!newest) {
+    return { handles, latestWeek: null, scorecard: buildScorecard([], targets), verdict: verdictOf([]), worth: { weeks: [] }, trend: [] };
+  }
+  const since = addDaysYmd(newest.weekStart, -7 * (weeks - 1));
+  const rows = await MarketingWeek.find({ ...filter, weekStart: { $gte: since } }).lean();
+  const agg = aggregateWeeks(rows);
+  const byDate = await enquiriesBySourcePerDay(branchId, 'instagram', { from: agg[0].weekStart, to: addDaysYmd(agg.at(-1).weekStart, 6) });
+  const scorecard = buildScorecard(agg, targets);
+  return { handles, latestWeek: agg.at(-1).weekStart, scorecard, verdict: verdictOf(scorecard), worth: { weeks: worthOf(agg, byDate) }, trend: trendOf(agg) };
 }

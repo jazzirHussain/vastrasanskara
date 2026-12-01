@@ -77,3 +77,19 @@ export async function enquiryConversionBySource(branchId, { from, to }) {
   ]);
   return rows.map(({ _id, ...counts }) => ({ source: _id, ...counts }));
 }
+
+/** Enquiries from one source captured on IST days from..to: per day, how many and how many became an order. */
+export async function enquiriesBySourcePerDay(branchId, source, { from, to }) {
+  const rows = await Enquiry.aggregate([
+    { $match: { ...conversionMatch(branchId, { from, to }), source } },
+    {
+      $group: {
+        _id: '$enquiryDate',
+        enquiries: { $sum: 1 },
+        orders: { $sum: { $cond: [{ $eq: [{ $type: '$convertedOrderId' }, 'objectId'] }, 1, 0] } },
+      },
+    },
+    { $sort: { _id: 1 } },
+  ]);
+  return rows.map((r) => ({ date: r._id, enquiries: r.enquiries, orders: r.orders }));
+}
