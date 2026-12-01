@@ -10,7 +10,7 @@ export const clientIdOf = (a, enquiries) =>
 /**
  * `ctx`: `names` (user id → name), `customers` (id → { name, phone }), `enquiries` (id → { name,
  * phone, convertedCustomerId }), `garments` (id → { garmentNo, description }). An enquiry's phone
- * is shown only with `showEnquiryPhone` (front desk); designers never see it.
+ * is shown only with `showEnquiryPhone` (appointments.write: front desk and designers).
  */
 export function toAppointmentJson(a, { names, customers, enquiries, garments, showEnquiryPhone = false }) {
   const clientId = clientIdOf(a, enquiries);

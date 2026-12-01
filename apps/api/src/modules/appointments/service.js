@@ -265,7 +265,7 @@ export function markEnquiryLost(branchId, id, input, actor) {
 }
 
 /**
- * "Done" / "Didn't come", from the appointment's day onwards. Designers (no appointments.write)
+ * "Done" / "Didn't come", from the appointment's day onwards. A user with only appointments.own
  * may mark only their own; another's is 404.
  */
 export function markAppointment(branchId, user, id, { version, patch: { status } }, actor) {

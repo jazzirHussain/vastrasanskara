@@ -240,6 +240,9 @@ test("designers see an enquiry's phone, as they take the enquiries", async () =>
     ok(r);
     expect(JSON.stringify(r.body)).toContain('9845012345');
   }
+  const desk = [await ops.agent.get(`/v1/appointments/${a.id}`), await ops.agent.get('/v1/appointments')];
+  expect(desk[0].body.appointment.enquiry.phone).toBeTruthy();
+  expect(desk[1].body.items[0].enquiry.phone).toBeTruthy();
 });
 
 // A user who holds only some permissions (no role does) reaches each route; a refusal is 403 before

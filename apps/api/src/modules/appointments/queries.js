@@ -33,7 +33,7 @@ export async function appointmentJsonContext(branchId, appointments, session) {
   return { names, customers, enquiries, garments: new Map(garmentRows.map((g) => [g.id, g])) };
 }
 
-/** Appointments as the API answers them; `showEnquiryPhone` is for front desk only. */
+/** Appointments as the API answers them; `showEnquiryPhone` is for appointments.write users only. */
 export async function appointmentsJson(branchId, appointments, { showEnquiryPhone = false } = {}) {
   const ctx = { ...(await appointmentJsonContext(branchId, appointments)), showEnquiryPhone };
   return appointments.map((a) => toAppointmentJson(a, ctx));
@@ -50,9 +50,9 @@ export function dayFilter(branchId, { date, designerIds }) {
 }
 
 /**
- * One day, one column per designer, in time order. Front desk sees every active designer (and
- * inactive ones with appointments that day), or the one asked for; a designer sees only their own
- * column whatever is asked.
+ * One day, one column per designer, in time order. With appointments.write (front desk
+ * and designers) every active designer (and inactive ones with appointments that day), or the one
+ * asked for; a user with only appointments.own sees only their own column whatever is asked.
  */
 export async function appointmentsForDay(branchId, user, { date, designerId }) {
   const only = seesAll(user) ? designerId : user.id;

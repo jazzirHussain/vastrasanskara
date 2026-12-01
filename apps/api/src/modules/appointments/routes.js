@@ -45,8 +45,8 @@ async function respondCommitted(req, res, appointment) {
 }
 
 /**
- * Appointments. Front desk (appointments.write) books, moves and cancels and sees every designer;
- * designers (appointments.own) see and mark only their own.
+ * Appointments. Front desk and designers (appointments.write) book, move and cancel and see every
+ * designer; a user holding only appointments.own sees and marks only their own.
  */
 export function appointmentsRouter() {
   const router = Router();
