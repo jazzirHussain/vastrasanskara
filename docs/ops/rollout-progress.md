@@ -32,7 +32,7 @@ Last updated: 2026-12-02 (Stages 0, 1, 2, 3, 6 done; 4 and 5 partly done; 7 bloc
 | 5 | Email: SES domain, DKIM/SPF/DMARC, production access (§6) | ⏳ Domain verified and DKIM SUCCESS 2026-12-02; production access request PENDING (AWS review); DMARC duplicate removed |
 | 6 | Configuration: SSM parameters `/vastrasanskara/prod/*` (§7) | ✅ Done 2026-12-02 (13 parameters) |
 | 7 | Web hosting: S3 + CloudFront + headers (§2) | ⏳ Blocked 2026-12-02: CloudFront needs account verification (AWS Support). Bucket, OAC and headers policy are done |
-| 8 | GitHub OIDC deploy role + `production` environment, first deploy, bootstrap owner (§9, §10) | ⏳ AWS side done 2026-12-02 (OIDC provider, role `vastrasanskara-prod-github-deploy`); GitHub environment confirmed; `main` pushed 2026-12-02 (commit 154ce45); first deploy run status to be confirmed in GitHub Actions |
+| 8 | GitHub OIDC deploy role + `production` environment, first deploy, bootstrap owner (§9, §10) | ⏳ AWS side done 2026-12-02 (OIDC provider, role `vastrasanskara-prod-github-deploy`); GitHub environment confirmed; `main` pushed 2026-12-02 (commit 154ce45); first deploy blocked by CI (see Stage 8 notes) |
 | 9 | Monitoring: CloudWatch agent, health check, job-failure alarm, EC2 recovery, EBS snapshots (§8) | ⬜ |
 
 ## Done so far
@@ -61,6 +61,9 @@ Last updated: 2026-12-02 (Stages 0, 1, 2, 3, 6 done; 4 and 5 partly done; 7 bloc
 - Role `vastrasanskara-prod-github-deploy`: trusted only for `repo:jazzirHussain/vastrasanskara:environment:production`. Permissions: web bucket write/delete/list, CloudFront invalidation (`*` for now, narrow to the distribution after Stage 7), SSM SendCommand on instance `i-0f08669c0d923b113` and AWS-RunShellScript, SSM GetCommandInvocation.
 - The repo is public, so the server needs no deploy key.
 - Branch decided: deploy from `main`. `main` merged from `develop` and pushed as 154ce45 (includes the remote `build:web` script commit 3187a55). The `gh` CLI shows zero workflow runs and is logged in as a different account, so the run status must be checked in the GitHub Actions tab.
+- GitHub Actions was disabled at the first push (run 0). Enabled 2026-12-02. Deploy runs:
+  - `3724dfa`: CI failed at lint (unused `addEnquiry` in `apps/api/test/marketing-analytics.test.js`). Fixed in `e0a55e8`.
+  - `e0a55e8`: CI e2e passed; CI test failed in 3 web dashboard tests (`apps/web/src/features/dashboard/dashboard.test.jsx`, filter and tap tests). They pass locally (16/16), so this is probably a timing flake under CI load. Deploy skipped, which is the correct gate. Re-run requested from the user (the CLI account has no admin rights).
 - GitHub `production` environment (confirmed by the user) with secret `AWS_DEPLOY_ROLE_ARN` (= the role ARN) and variables `API_HOST`=api.vastrasanskara.com, `WEB_BUCKET`=vastrasanskara-prod-web, `INSTANCE_ID`=i-0f08669c0d923b113, `CLOUDFRONT_DISTRIBUTION_ID` (after Stage 7). Decide the branch (guide: `main`; code currently on `develop`). First deploy, then bootstrap (§10).
 
 ### Stage 7 — 2026-12-02 (partial, blocked)
