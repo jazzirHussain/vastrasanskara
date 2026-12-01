@@ -76,12 +76,13 @@ export async function renderPendingPdfs({ storage, now = clock.now(), limit = 20
     if (!doc) break;
     try {
       const logo = await logoOf(storage, doc.snapshot?.seller?.logoKey);
+      const signature = await logoOf(storage, doc.snapshot?.seller?.signatureKey);
       let body;
       try {
-        body = await renderPdf(documentDefinition(doc.snapshot, { logo }));
+        body = await renderPdf(documentDefinition(doc.snapshot, { logo, signature }));
       } catch (err) {
-        if (!logo) throw err;
-        body = await renderPdf(documentDefinition(doc.snapshot)); // a logo that will not embed never blocks a bill
+        if (!logo && !signature) throw err;
+        body = await renderPdf(documentDefinition(doc.snapshot)); // an image that will not embed never blocks a bill
       }
       // GST records are kept 8 years; with Object Lock on, not even an admin can change them.
       await storage.putObject({ key: doc.pdf.key, body, contentType: 'application/pdf', retainYears: 8 });

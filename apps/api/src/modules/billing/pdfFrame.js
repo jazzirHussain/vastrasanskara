@@ -142,8 +142,8 @@ export function detailsBand(fields = []) {
 
 const partyAddress = (a = {}) => present(a.line1, a.line2, present(a.city, a.pincode).join(' '));
 
-/** Bill To and Ship To, split by a gold vertical rule. */
-export function parties(snapshot, { billLabel = 'Bill To', shipLabel = 'Ship To' } = {}) {
+/** Bill To and Ship To, split by a gold vertical rule; `ship: false` leaves Ship To out (receipts and refunds). */
+export function parties(snapshot, { billLabel = 'Bill To', shipLabel = 'Ship To', ship: showShip = true } = {}) {
   const c = snapshot?.customer ?? null;
   const ship = snapshot?.shipTo ?? c;
   const place = snapshot?.placeOfSupply?.stateName ?? c?.stateName;
@@ -160,10 +160,10 @@ export function parties(snapshot, { billLabel = 'Bill To', shipLabel = 'Ship To'
     ...partyAddress(ship?.address).map((text) => ({ text, fontSize: 9 })),
   ];
   return {
-    table: { widths: ['*', '*'], body: [[{ stack: bill }, { stack: shipStack }]] },
+    table: showShip ? { widths: ['*', '*'], body: [[{ stack: bill }, { stack: shipStack }]] } : { widths: ['*'], body: [[{ stack: bill }]] },
     layout: {
       hLineWidth: () => 0,
-      vLineWidth: (i) => (i === 1 ? 0.8 : 0),
+      vLineWidth: (i) => (showShip && i === 1 ? 0.8 : 0),
       vLineColor: () => GOLD,
       paddingLeft: (i) => (i === 0 ? BLEED : 14),
       paddingRight: (i) => (i === 1 ? BLEED : 14),

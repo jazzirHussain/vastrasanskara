@@ -12,6 +12,8 @@ import { renderPendingPdfs } from '../src/modules/billing/service.js';
 import { documentDefinition } from '../src/modules/billing/pdfLayouts.js';
 import { FONT_FILES, renderPdf } from '../src/core/pdf/render.js';
 import * as customers from '../src/modules/customers/service.js';
+import * as layouts from '../src/modules/billing/pdfLayouts.js';
+import { taxBlock } from '../src/modules/billing/pdfLayouts.js';
 
 useTestDb();
 const app = buildTestApp();
@@ -64,8 +66,8 @@ test('the bill layout carries the GST fields', async () => {
   const bill = await issued(ops, order);
   const snap = (await BillingDocument.findById(bill.id).lean()).snapshot;
   const t = text(documentDefinition(snap));
-  for (const s of ['Tax invoice', 'Original for recipient', '29ABCDE1234F1Z5', 'Karnataka (29)', '6206', 'CGST', 'SGST',
-    'Round off', 'Amount in words', 'Rupees', 'Authorised signatory', 'Reverse charge: No', 'Advance received', 'Balance due', 'Tax summary']) {
+  for (const s of ['TAX INVOICE', 'Original for recipient', '29ABCDE1234F1Z5', 'Karnataka', 'HSN', '6206', 'CGST 6%', 'SGST 6%',
+    'Total Amount (in words)', 'Rupees', 'Signature', 'Reverse charge: No', 'Advance received', 'Balance due', 'Invoice No.', 'Invoice Date', 'Due Date']) {
     expect(t, s).toContain(s);
   }
   expect(t).not.toContain('IGST');
@@ -175,11 +177,90 @@ test('the printed bill shows readable dates, the shop contact and each line once
   const bill = await issued(ops, await takeOrder());
   const snap = (await BillingDocument.findById(bill.id).lean()).snapshot;
   const t = text(documentDefinition(snap));
-  for (const s of ['080 2345 6789', 'shop@vastra.test', '12 Temple Road', 'Mysuru 570001']) expect(t, s).toContain(s);
-  expect(t).toMatch(/Date: \d{1,2} [A-Z][a-z]{2} \d{4}/);
-  expect(t).toMatch(/Due date: \d{1,2} [A-Z][a-z]{2} \d{4}/);
+  for (const s of ['080 2345 6789', 'shop@vastra.test', '12 Temple Road', 'Mysuru, Karnataka, 570001']) expect(t, s).toContain(s);
+  expect(t).toMatch(/"\d{1,2} [A-Z][a-z]{2} \d{4}"/);
   expect(t).not.toMatch(/\d{4}-\d{2}-\d{2}/);
   const lines = documentDefinition({ ...snap, lines: [{ ...snap.lines[0], description: 'Blouse — Blouse (VS/ORD/1)' }] });
   expect(text(lines)).toContain('Blouse (VS/ORD/1)');
   expect(text(lines)).not.toContain('Blouse — Blouse');
+});
+
+// --- M10: the new design ---------------------------------------------------------------------------
+
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+const oldSeller = { legalName: 'Vastra', gstin: '29ABCDE1234F1Z5', stateCode: '29', stateName: 'Karnataka', address: {}, phone: '080 1234', email: 'a@b.in' };
+const oldBase = {
+  seller: oldSeller, customer: { name: 'Asha Rao', address: {}, stateName: 'Karnataka' },
+  placeOfSupply: { stateCode: '29', stateName: 'Karnataka', interState: false }, amountInWords: 'Rupees One Thousand Only',
+};
+const oldLine = { description: 'Blouse', quantity: 1, rate: 100000, discount: 0, taxable: 100000, gstRateBp: 500, cgst: 2500, sgst: 2500, igst: 0, total: 105000, item: { hsnSac: '6206', unit: 'pcs' } };
+const oldTotals = { gross: 105000, taxable: 100000, cgst: 2500, sgst: 2500, igst: 0, roundOff: 0, total: 105000 };
+const OLD = {
+  invoice: { ...oldBase, docType: 'invoice', title: 'Tax invoice', number: 'VS/1', date: '2026-03-01', dueDate: '2026-03-08', reverseCharge: false,
+    lines: [oldLine], totals: oldTotals, taxSummary: [{ hsnSac: '6206', rateBp: 500, taxable: 100000, cgst: 2500, sgst: 2500, igst: 0 }], advanceApplied: 20000, balanceDue: 85000 },
+  credit_note: { ...oldBase, docType: 'credit_note', title: 'Credit note', number: 'CN/1', date: '2026-03-02', reason: 'Price reduced', original: { number: 'VS/1', date: '2026-03-01' },
+    lines: [{ hsnSac: '6206', description: 'Blouse', taxable: 100000, gstRateBp: 500, cgst: 2500, sgst: 2500, igst: 0, total: 105000 }], totals: oldTotals },
+  receipt_voucher: { ...oldBase, docType: 'receipt_voucher', title: 'Receipt voucher', number: 'RV/1', date: '2026-03-01', against: { orderNo: 'ORD-1' }, receiptNo: 'RC/1',
+    lines: [{ hsnSac: '998821', rateBp: 500, gross: 105000, taxable: 100000, cgst: 2500, sgst: 2500, igst: 0 }], totals: oldTotals },
+  receipt: { ...oldBase, docType: 'receipt', title: 'Receipt', number: 'RC/1', date: '2026-03-01', mode: 'upi', reference: 'UTR1', amount: 105000, against: { orderNo: 'ORD-1' } },
+  refund: { ...oldBase, docType: 'refund', title: 'Refund voucher', number: 'RF/1', date: '2026-03-01', mode: 'cash', reason: 'Cancelled', amount: 50000, against: { orderNo: 'ORD-1' },
+    rvReversal: { cgst: 100, sgst: 100, igst: 0 } },
+};
+
+test.each(Object.keys(OLD))('an old-shape %s snapshot still renders in the new frame', async (type) => {
+  const def = documentDefinition(OLD[type]);
+  expect(def.background).toBeTypeOf('function');
+  expect((await renderPdf(def)).subarray(0, 4).toString()).toBe('%PDF');
+  expect((await renderPdf(documentDefinition(OLD[type], { logo: PNG, signature: PNG }))).subarray(0, 4).toString()).toBe('%PDF');
+});
+
+test('the invoice shows the quotation number only when it has one, and the bank details when the seller has them', () => {
+  const inv = OLD.invoice;
+  expect(text(documentDefinition(inv))).not.toContain('Quotation No.');
+  expect(text(documentDefinition(inv))).not.toContain('Bank Details');
+  const withQ = documentDefinition({ ...inv, quotation: { number: 'VS/QO/2627/0007', date: '2026-02-20' } });
+  expect(text(withQ)).toContain('Quotation No.');
+  expect(text(withQ)).toContain('VS/QO/2627/0007');
+  const withBank = documentDefinition({ ...inv, seller: { ...oldSeller, pan: 'BYBPR1438K', bank: { accountName: 'Vastra', accountNumber: '123', ifsc: 'YESB0000156', bankName: 'Yes' } } });
+  expect(text(withBank)).toContain('Bank Details');
+  expect(text(withBank)).toContain('Pan No');
+});
+
+test('each type carries its own title and references', () => {
+  const t = (type) => text(documentDefinition(OLD[type]));
+  expect(t('credit_note')).toContain('CREDIT NOTE');
+  expect(t('credit_note')).toContain('Against Bill');
+  expect(t('credit_note')).toContain('VS/1');
+  expect(t('credit_note')).toContain('Price reduced');
+  expect(t('receipt_voucher')).toContain('RECEIPT VOUCHER');
+  expect(t('receipt_voucher')).toContain('Advance Received');
+  expect(t('receipt_voucher')).toContain('RC/1');
+  expect(t('receipt')).toContain('"RECEIPT"');
+  expect(t('receipt')).toContain('Received From');
+  expect(t('receipt')).not.toContain('Ship To');
+  expect(t('refund')).toContain('REFUND VOUCHER');
+  expect(t('refund')).toContain('Paid To');
+  expect(t('refund')).not.toContain('Ship To');
+  expect(t('invoice')).toContain('Ship To');
+});
+
+test('taxBlock lists HSN, taxable value and the tax heads, IGST between states', () => {
+  const rows = [{ hsnSac: '6206', rateBp: 500, taxable: 100000, cgst: 2500, sgst: 2500, igst: 0 }];
+  const t = text(taxBlock({ placeOfSupply: { interState: false }, taxSummary: rows }));
+  for (const s of ['HSN', '6206', 'CGST 2.5%', 'SGST 2.5%']) expect(t, s).toContain(s);
+  const inter = text(taxBlock({ placeOfSupply: { interState: true }, taxSummary: [{ ...rows[0], cgst: 0, sgst: 0, igst: 5000, rateBp: 500 }] }));
+  expect(inter).toContain('IGST 5%');
+  expect(inter).not.toContain('CGST');
+});
+
+test('renderPendingPdfs passes the seller signature to the layout', async () => {
+  const { ops, takeOrder } = await world();
+  const branch = await Branch.findOne();
+  const signatureKey = `${branch._id}/branch_signature/2026/00000000-0000-0000-0000-000000000001.png`;
+  await storage.putObject({ key: signatureKey, body: Buffer.from(PNG.split(',')[1], 'base64'), contentType: 'image/png' });
+  await Branch.updateOne({}, { signatureKey });
+  await issued(ops, await takeOrder());
+  const spy = vi.spyOn(layouts, 'documentDefinition');
+  expect(await renderPendingPdfs({ storage })).toEqual({ rendered: 1, failed: 0 });
+  expect(spy.mock.calls[0][1].signature).toBe(PNG);
 });
