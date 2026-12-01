@@ -1,5 +1,5 @@
 // Marketing scorecard, trends and verdict: pure functions over the stored weekly rows (no database).
-import { addDaysYmd } from '@vs/shared';
+import { addDaysYmd, marketingAccount } from '@vs/shared';
 
 const NOT_ENOUGH = 'Not enough weeks yet';
 
@@ -19,46 +19,59 @@ const SUMMED = ['posts', 'reels', 'followersGained', 'totalFollowers', 'reelView
 /** Views per reel; null when no reels were published (never a division by zero). */
 const perReel = (views, reels) => (reels > 0 ? Math.round(views / reels) : null);
 
+/** A row's account id ('Instagram|@a'): one handle on two platforms is two accounts. */
+const accountOf = (row) => `${row.platform}|${row.handle}`;
+const labelOf = (id) => marketingAccount({ platform: id.slice(0, id.indexOf('|')), handle: id.slice(id.indexOf('|') + 1) }).label;
+const byLabel = (ids) => ids.map(labelOf).sort();
+
+/** 'a', 'a and b', 'a, b and c'. */
+export const listText = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
+
 /**
  * One entry per stored weekStart, oldest first. Counts (and total followers) are summed across
- * the rows' handles; derived figures are computed from those sums.
+ * the rows' accounts; derived figures are computed from those sums. `accounts` lists the week's
+ * account ids (sorted) and `accountCount` how many.
  */
 export function aggregateWeeks(rows) {
   const byWeek = new Map();
   for (const row of rows) {
-    const w = byWeek.get(row.weekStart) ?? { weekStart: row.weekStart, handles: new Set(), ...Object.fromEntries(SUMMED.map((k) => [k, 0])) };
+    const w = byWeek.get(row.weekStart) ?? { weekStart: row.weekStart, ids: new Set(), ...Object.fromEntries(SUMMED.map((k) => [k, 0])) };
     for (const k of SUMMED) w[k] += row[k] ?? 0;
-    w.handles.add(row.handle);
+    w.ids.add(accountOf(row));
     byWeek.set(row.weekStart, w);
   }
   return [...byWeek.values()]
     .sort((a, b) => (a.weekStart < b.weekStart ? -1 : 1))
-    .map(({ handles, ...w }) => ({ ...w, handleCount: handles.size, viewsPerReel: perReel(w.reelViews, w.reels) }));
+    .map(({ ids, ...w }) => ({ ...w, accountCount: ids.size, accounts: [...ids].sort(), viewsPerReel: perReel(w.reelViews, w.reels) }));
 }
 
 /**
- * Weeks to score, comparing like with like. The scored handles are those with numbers in the latest
- * week that also have a row in the previous stored week; `new` names handles only in the latest week
- * (scored from next week), `missing` names handles seen in the rows but absent from the latest week.
- * Every week is summed over only the scored handles, and a week where any of them has no row is left
- * out, so a missing upload or an added account never looks like a drop or a jump. With one handle's
- * rows nothing is dropped. No scored handle means nothing to score.
+ * Weeks to score, comparing like with like. The scored accounts are those with numbers in the latest
+ * week that also have a row in the previous stored week; `new` names accounts only in the latest week
+ * (scored from next week), `missing` names accounts in the previous stored week but not the latest
+ * (an account that stopped earlier is no longer flagged). Every week is summed over only the scored
+ * accounts, and a week where any of them has no row is left out, so a missing upload or an added
+ * account never looks like a drop or a jump. No scored account means nothing to score. Coverage
+ * names accounts by label ('Instagram · @a').
  */
 export function comparableWeeks(rows) {
-  if (!rows.length) return { weeks: [], coverage: { handles: [], missing: [], new: [] } };
+  if (!rows.length) return { weeks: [], coverage: { accounts: [], missing: [], new: [] } };
   const stored = [...new Set(rows.map((r) => r.weekStart))].sort();
   const latest = stored.at(-1);
   const previous = stored.length >= 2 ? stored.at(-2) : null;
-  const inWeek = (week) => new Set(rows.filter((r) => r.weekStart === week).map((r) => r.handle));
+  const inWeek = (week) => new Set(rows.filter((r) => r.weekStart === week).map(accountOf));
   const current = inWeek(latest);
   const before = previous ? inWeek(previous) : null;
-  const isNew = (h) => before !== null && !before.has(h);
-  const handles = [...current].filter((h) => !isNew(h)).sort();
-  const seen = [...new Set(rows.map((r) => r.handle))].sort();
-  const weeks = aggregateWeeks(rows.filter((r) => handles.includes(r.handle))).filter((w) => w.handleCount === handles.length);
+  const isNew = (id) => before !== null && !before.has(id);
+  const scored = new Set([...current].filter((id) => !isNew(id)));
+  const weeks = aggregateWeeks(rows.filter((r) => scored.has(accountOf(r)))).filter((w) => w.accountCount === scored.size);
   return {
     weeks,
-    coverage: { handles, missing: seen.filter((h) => !current.has(h)), new: [...current].filter(isNew).sort() },
+    coverage: {
+      accounts: byLabel([...scored]),
+      missing: before ? byLabel([...before].filter((id) => !current.has(id))) : [],
+      new: byLabel([...current].filter(isNew)),
+    },
   };
 }
 
@@ -69,8 +82,10 @@ const round1 = (n) => Math.round(n * 10) / 10;
  * off_track. Without one: against the 4-week average, on_track at or above it, slipping from
  * 90% of it, else off_track. Nothing to compare (no value, or no baseline) is no_data.
  */
-export function scoreMetric({ value, target, avg4 }) {
-  if (value === null || value === undefined) return { status: 'no_data', reason: 'No reels this week' };
+export function scoreMetric({ metric, value, target, avg4 }) {
+  if (value === null || value === undefined) {
+    return { status: 'no_data', reason: metric === 'viewsPerReel' ? 'No reels this week' : 'No number this week' };
+  }
   if (target !== null && target !== undefined) {
     if (value >= target) return { status: 'on_track', reason: `${value} against a goal of ${target}` };
     if (value >= target * 0.8) return { status: 'slipping', reason: `${value} is within 80% of the goal of ${target}` };
@@ -89,8 +104,11 @@ const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : nu
  * The scorecard for the latest stored week (`weeks` from aggregateWeeks) against `targets`
  * (settings.marketingTargets). The previous week is the stored week before the latest, which is
  * not always 7 days earlier. avg4 is the mean of up to four stored weeks before the latest.
+ * Goals are for all accounts together, so while `waitingFor` names accounts left out of the sums
+ * (missing or new), a metric with a goal is no_data rather than a subset against the whole goal;
+ * metrics without a goal are still scored on their like-for-like trend.
  */
-export function buildScorecard(weeks, targets = {}) {
+export function buildScorecard(weeks, targets = {}, { waitingFor = [] } = {}) {
   const latest = weeks.at(-1);
   const prev = weeks.length >= 2 ? weeks.at(-2) : null;
   const gap = prev && addDaysYmd(prev.weekStart, 7) !== latest.weekStart;
@@ -102,26 +120,33 @@ export function buildScorecard(weeks, targets = {}) {
     const value = latest[metric];
     const baseline = weeks.slice(-5, -1).map((w) => w[metric]).filter((v) => v !== null);
     const avg4 = baseline.length ? round1(mean(baseline)) : null;
-    const scored = scoreMetric({ value, target, avg4 });
+    if (target !== null && waitingFor.length) {
+      return { metric, label, value, previous: prev[metric], avg4, target, status: 'no_data', reason: `Waiting for numbers from ${listText(waitingFor)}` };
+    }
+    const scored = scoreMetric({ metric, value, target, avg4 });
     const vs = gap && scored.status !== 'no_data' ? ` (previous upload was ${prev.weekStart})` : '';
     return { metric, label, value, previous: prev[metric], avg4, target, status: scored.status, reason: `${scored.reason}${vs}` };
   });
 }
 
-/** "N of M goals met": every scored metric except total followers counts; on_track is met. */
+/**
+ * "N of M goals met": every scored metric except total followers counts; on_track is met. The
+ * words match the page's badge: all met is on track, at least half mostly on track, fewer needs
+ * attention.
+ */
 export function verdictOf(scorecard) {
   const scored = scorecard.filter((m) => m.metric !== 'totalFollowers' && m.status !== 'no_data');
   const total = scored.length;
   const met = scored.filter((m) => m.status === 'on_track').length;
   if (total === 0) return { met, total, text: NOT_ENOUGH };
-  const state = met * 2 < total ? 'needs attention' : 'is on track';
-  return { met, total, text: `Marketing ${state}: ${met} of ${total} goals met this week` };
+  const state = met === total ? 'is on track' : met * 2 >= total ? 'is mostly on track' : 'needs attention';
+  return { met, total, text: `Marketing ${state}: ${met} of ${total} goals met` };
 }
 
-/** The weekly trend lines, oldest first. */
+/** The weekly trend lines, oldest first, with each week's account ids (to spot a changed set). */
 export const trendOf = (weeks) =>
-  weeks.map(({ weekStart, totalFollowers, followersGained, viewsPerReel, leads, posts, reels, handleCount }) => ({
-    weekStart, totalFollowers, followersGained, viewsPerReel, leads, posts, reels, handleCount,
+  weeks.map(({ weekStart, totalFollowers, followersGained, viewsPerReel, leads, posts, reels, accountCount, accounts }) => ({
+    weekStart, totalFollowers, followersGained, viewsPerReel, leads, posts, reels, accountCount, accounts,
   }));
 
 /**

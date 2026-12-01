@@ -2,10 +2,10 @@ import { Readable } from 'node:stream';
 import { AppError, validationError } from '../../core/errors.js';
 import { clock } from '../../clock.js';
 import { MarketingWeek } from './model.js';
-import { addDaysYmd } from '@vs/shared';
+import { addDaysYmd, marketingAccount } from '@vs/shared';
 import { enquiriesBySourcePerDay } from '../enquiries/service.js';
 import { readSettings } from '../settings/service.js';
-import { aggregateWeeks, buildScorecard, comparableWeeks, trendOf, verdictOf, worthOf } from './analytics.js';
+import { aggregateWeeks, buildScorecard, comparableWeeks, listText, trendOf, verdictOf, worthOf } from './analytics.js';
 import { readMarketingFile } from './sheet.js';
 
 const FILE_PREFIX = 'marketing_sheet';
@@ -81,18 +81,26 @@ export async function saveUpload(branchId, input, actor, { storage }) {
   return { counts: result.counts };
 }
 
+/** Every account (platform and handle) with stored numbers, by label. */
+async function accountsOf(branchId) {
+  const rows = await MarketingWeek.find({ branchId }, { _id: 0, platform: 1, handle: 1 }).lean();
+  const byId = new Map(rows.map((r) => [`${r.platform}|${r.handle}`, r]));
+  return [...byId.values()].map(marketingAccount).sort((a, b) => (a.label < b.label ? -1 : 1));
+}
+
 /**
  * The Marketing page's figures: scorecard for the latest stored week, goals verdict, worth check
- * against Instagram enquiries and orders, and the weekly trend. `handle` narrows to one account;
+ * against Instagram enquiries and orders, and the weekly trend. `account` ({ platform, handle })
+ * narrows to one account and `handle` to one handle on every platform (both already normalised);
  * otherwise every account is summed. Read-only.
  */
-export async function marketingSummary(branchId, { handle, weeks = 12 } = {}) {
-  const handles = (await MarketingWeek.distinct('handle', { branchId })).sort();
-  const filter = { branchId, ...(handle && { handle: handle.toLowerCase() }) };
+export async function marketingSummary(branchId, { account, handle, weeks = 12 } = {}) {
+  const accounts = await accountsOf(branchId);
+  const filter = { branchId, ...(handle && { handle }), ...(account && { platform: account.platform, handle: account.handle }) };
   const newest = await MarketingWeek.findOne(filter, { weekStart: 1 }).sort({ weekStart: -1 }).lean();
   const targets = (await readSettings(branchId)).marketingTargets;
   if (!newest) {
-    return { handles, latestWeek: null, coverage: { handles: [], missing: [], new: [] }, scorecard: buildScorecard([], targets), verdict: verdictOf([]), worth: { scope: 'instagram', weeks: [] }, trend: [] };
+    return { accounts, latestWeek: null, coverage: { accounts: [], missing: [], new: [] }, scorecard: buildScorecard([], targets), verdict: verdictOf([]), worth: { scope: 'instagram', weeks: [] }, trend: [] };
   }
   const since = addDaysYmd(newest.weekStart, -7 * (weeks - 1));
   const rows = await MarketingWeek.find({ ...filter, weekStart: { $gte: since } }).lean();
@@ -100,12 +108,15 @@ export async function marketingSummary(branchId, { handle, weeks = 12 } = {}) {
   const { weeks: scored, coverage } = comparableWeeks(rows);
   // Enquiries are Instagram's, so only Instagram leads are set beside them.
   const instagram = rows.filter((r) => r.platform === 'Instagram');
-  const scope = handle && !instagram.length ? 'not_instagram' : 'instagram';
+  const scope = (handle || account) && !instagram.length ? 'not_instagram' : 'instagram';
   const leadsByWeek = scope === 'instagram' ? new Map(aggregateWeeks(instagram).map((w) => [w.weekStart, w.leads])) : null;
   const byDate = await enquiriesBySourcePerDay(branchId, 'instagram', { from: agg[0].weekStart, to: addDaysYmd(agg.at(-1).weekStart, 6) });
-  const scorecard = buildScorecard(scored, targets);
+  const scorecard = buildScorecard(scored, targets, { waitingFor: [...coverage.missing, ...coverage.new] });
   const verdict = verdictOf(scorecard);
-  if (coverage.missing.length) verdict.text += ` (no numbers yet for ${coverage.missing.join(', ')} this week)`;
-  if (coverage.new.length) verdict.text += ` (new: ${coverage.new.join(', ')} \u2014 scored from next week)`;
-  return { handles, latestWeek: agg.at(-1).weekStart, coverage, scorecard, verdict, worth: { scope, weeks: worthOf(agg, byDate, leadsByWeek) }, trend: trendOf(agg) };
+  if (coverage.missing.length) verdict.text += ` (no numbers yet for ${listText(coverage.missing)} this week)`;
+  if (coverage.new.length) {
+    const one = coverage.new.length === 1;
+    verdict.text += ` (${listText(coverage.new)} ${one ? 'has' : 'have'} no numbers for last week, so ${one ? 'it is' : 'they are'} left out until next week)`;
+  }
+  return { accounts, latestWeek: agg.at(-1).weekStart, coverage, scorecard, verdict, worth: { scope, weeks: worthOf(agg, byDate, leadsByWeek) }, trend: trendOf(agg) };
 }

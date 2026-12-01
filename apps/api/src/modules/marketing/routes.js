@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { marketingUploadSchema } from '@vs/shared';
+import { MARKETING_PLATFORMS, marketingUploadSchema, normaliseHandle } from '@vs/shared';
 import { actorFrom, requirePermission } from '../../core/auth/middleware.js';
 import { contentDisposition } from '../../core/http.js';
 import { validate } from '../../core/validate.js';
@@ -9,8 +9,26 @@ import { marketingSummary, previewUpload, saveUpload } from './service.js';
 import { marketingTemplate } from './sheet.js';
 
 const VIEW = 'marketing.view';
+const HANDLE_MESSAGE = 'Write the account name without spaces, e.g. @vastrasanskara.';
+const handleParam = z
+  .string()
+  .max(100)
+  .transform((v, ctx) => normaliseHandle(v) ?? (ctx.addIssue({ code: 'custom', message: HANDLE_MESSAGE }), z.NEVER));
+// 'Instagram|@vastrasanskara': one platform's account (the page's account picker).
+const accountParam = z
+  .string()
+  .max(130)
+  .transform((v, ctx) => {
+    const cut = v.indexOf('|');
+    const platform = MARKETING_PLATFORMS.find((p) => p.toLowerCase() === v.slice(0, cut).trim().toLowerCase());
+    const handle = cut > 0 ? normaliseHandle(v.slice(cut + 1)) : null;
+    if (platform && handle) return { platform, handle };
+    ctx.addIssue({ code: 'custom', message: 'Choose an account from the list.' });
+    return z.NEVER;
+  });
 const summaryQuery = z.strictObject({
-  handle: z.string().trim().min(1).max(100).optional(),
+  account: accountParam.optional(),
+  handle: handleParam.optional(),
   weeks: z.coerce.number().int().min(4).max(52).default(12),
 });
 const WRITE = 'marketing.write';
