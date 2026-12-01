@@ -91,6 +91,12 @@ ${note}` : note };
 
 const roundOffRow = (t) => (t?.roundOff ? [['Round off', inr(t.roundOff)]] : []);
 
+// The document's tax heads in the totals column, so subtotal, discount, tax and round off add up to the total.
+const taxTotalRows = (snapshot, t) => {
+  const heads = interState(snapshot) ? [['IGST', t?.igst]] : [['CGST', t?.cgst], ['SGST', t?.sgst]];
+  return heads.some(([, amount]) => amount) ? heads.map(([name, amount]) => [name, inr(amount)]) : [];
+};
+
 function document(snapshot, { logo, signature, title, band, before = [], middle = [], total, aside = [] }) {
   return frame(snapshot, [
     header(snapshot, { logo, title }),
@@ -119,6 +125,7 @@ function invoiceDefinition(snapshot, { logo, signature }) {
   const advance = snapshot.advanceApplied ?? 0;
   const extraTotals = [
     ...(snapshot.invoiceDiscount?.amount ? [['Bill discount', `-${inr(snapshot.invoiceDiscount.amount)}`]] : []),
+    ...taxTotalRows(snapshot, t),
     ...roundOffRow(t),
     ...(advance > 0
       ? [['Total', inr(t.total)], ['Advance received', `-${inr(advance)}`]]
@@ -218,7 +225,7 @@ function creditNoteDefinition(snapshot, { logo, signature }) {
     ],
     middle: [itemsTable(rows, { subtotal: inr(t.taxable ?? sum(lines, (l) => l.taxable ?? 0)) })],
     aside: [taxBlock(snapshot)],
-    total: { totalLabel: 'Credit Total', total: inr(t.total), extraTotals: roundOffRow(t) },
+    total: { totalLabel: 'Credit Total', total: inr(t.total), extraTotals: [...taxTotalRows(snapshot, t), ...roundOffRow(t)] },
   });
 }
 

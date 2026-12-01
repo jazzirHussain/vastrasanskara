@@ -265,13 +265,16 @@ test('renderPendingPdfs passes the seller signature to the layout', async () => 
   expect(spy.mock.calls[0][1].signature).toBe(PNG);
 });
 
-test('a typical bill with a discount, an advance, terms, bank, logo and signature fits one A4 page', async () => {
+test('a typical bill with a discount, a round off, a quotation, an advance, terms, bank, logo and signature fits one A4 page', async () => {
   const seller = { ...oldSeller, pan: 'BYBPR1438K', address: { line1: '#337, 18th Cross Road', city: 'Bengaluru', pincode: '560080' },
     bank: { accountName: 'Vastrasanskara', accountNumber: '015663400001413', ifsc: 'YESB0000156', bankName: 'Yes Bank, Malleswaram, Bangalore' },
     invoiceTerms: '1. Goods once sold will not be taken back or exchanged\n2. All disputes are subject to Karnataka jurisdiction only' };
   const line = (d, q, r) => ({ ...oldLine, description: d, quantity: q, rate: r, taxable: q * r, invoiceDiscountShare: 0, cgst: q * r * 0.025, sgst: q * r * 0.025, total: q * r * 1.05 });
-  const lines = [line('Kurti Set\nAnanda Blue / Mustard Yellow\nRani Pink / Baby Pink', 7, 250000), line('Fabrics\nBottom 350*7.5 = 2625\nBeige dye', 1, 520000), line('Handworks\nRustic Peach -2000', 1, 450000)];
-  const snap = { ...OLD.invoice, seller, lines, invoiceDiscount: { amount: 10000, reason: 'Loyal' }, advanceApplied: 200000, balanceDue: 1000000, notes: '' };
+  const lines = [line('Kurti Set\nAnanda Blue / Mustard Yellow\nRani Pink / Baby Pink', 7, 250000), line('Fabrics\nBottom 350*7.5 = 2625\nBeige dye', 1, 520000), { ...line('Handworks\nRustic Peach -2000', 1, 450000), discount: 50000, discountReason: 'Festival' }];
+  const totals = { ...oldTotals, cgst: 66250, sgst: 66250, roundOff: 32 };
+  const customer = { name: 'Harini Sadashiv nagar', stateName: 'Karnataka', gstin: '29ABCDE1234F1Z5', address: { line1: '12 Temple Road', city: 'Bengaluru', pincode: '560080' } };
+  const snap = { ...OLD.invoice, seller, customer, lines, totals, invoiceDiscount: { amount: 10000, reason: 'Loyal' }, advanceApplied: 200000, balanceDue: 1000000, notes: '',
+    quotation: { number: 'VS/QO/2627/0086', date: '2026-02-20' } };
   const pdf = await renderPdf(documentDefinition(snap, { logo: PNG, signature: PNG }));
   const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page(?![s\w])/g) ?? []).length;
   expect(pages).toBe(1);
@@ -283,4 +286,70 @@ test('a line discount is printed under the item, with its reason', () => {
   expect(t).toContain('Discount -₹500.00');
   expect(t).toContain('Festival');
   expect(text(documentDefinition(OLD.invoice))).not.toContain('Discount -');
+});
+
+// --- The printed totals column adds up -----------------------------------------------------------
+
+const paiseOf = (s) => Math.round(Number(String(s).replace(/[₹,]/g, '')) * 100);
+const nodes = (n, out = []) => {
+  if (Array.isArray(n)) n.forEach((x) => nodes(x, out));
+  else if (n && typeof n === 'object') { out.push(n); Object.values(n).forEach((x) => nodes(x, out)); }
+  return out;
+};
+// The printed SUBTOTAL, each row of the totals column and the bold total, read back from the definition.
+function printedTotals(def) {
+  const tables = nodes(def.content).filter((n) => n.table?.body);
+  const foot = tables.map((t) => t.table.body.at(-1)).find((row) => row.some((c) => c?.text === 'SUBTOTAL'));
+  const closing = nodes(def.content).find((n) => n.columns?.[1]?.stack?.some((x) => x.text === 'Total Amount (in words)'));
+  const right = closing.columns[1].stack.filter((x) => x.table);
+  const extras = right.length > 1 ? right[0].table.body.map(([k, v]) => [k.text, v.text]) : [];
+  const [label, total] = right.at(-1).table.body[0].map((c) => c.text);
+  return { subtotal: foot.at(-1).text, extras, label, total };
+}
+// subtotal - discount + taxes + round off = total; a 'Total' row mid-column must equal the sum so far.
+function expectReconciles(def) {
+  const { subtotal, extras, label, total } = printedTotals(def);
+  let running = paiseOf(subtotal);
+  for (const [k, v] of extras) {
+    if (k === 'Total') expect(paiseOf(v), `Total row after ${running}`).toBe(running);
+    else running += paiseOf(v);
+  }
+  expect(paiseOf(total), `${label}: ${JSON.stringify({ subtotal, extras })}`).toBe(running);
+}
+
+// Two lines, a bill discount shared across them, 5% GST and a round off; every figure consistent.
+const reconLines = [
+  { ...oldLine, description: 'Blouse', quantity: 1, rate: 100000, taxable: 95000, invoiceDiscountShare: 5000, cgst: 2375, sgst: 2375, igst: 0, total: 99750 },
+  { ...oldLine, description: 'Lining', quantity: 1, rate: 50020, taxable: 47520, invoiceDiscountShare: 2500, cgst: 1188, sgst: 1188, igst: 0, total: 49896 },
+];
+const reconTotals = { gross: 149646, taxable: 142520, cgst: 3563, sgst: 3563, igst: 0, roundOff: -46, total: 149600 };
+const reconInvoice = { ...OLD.invoice, lines: reconLines, totals: reconTotals, invoiceDiscount: { amount: 7500 }, taxSummary: undefined, advanceApplied: 0, balanceDue: 149600 };
+
+test('the invoice totals column adds up: subtotal, bill discount, CGST, SGST and round off make the total', () => {
+  const def = documentDefinition(reconInvoice);
+  expectReconciles(def);
+  const labels = printedTotals(def).extras.map(([k]) => k);
+  expect(labels).toEqual(['Bill discount', 'CGST', 'SGST', 'Round off']);
+});
+
+test('with an advance the column reaches the total before the advance is taken off', () => {
+  expectReconciles(documentDefinition({ ...reconInvoice, advanceApplied: 20000, balanceDue: 129600 }));
+});
+
+test('between states the invoice adds IGST instead of CGST and SGST', () => {
+  const lines = reconLines.map((l) => ({ ...l, cgst: 0, sgst: 0, igst: l.cgst + l.sgst }));
+  const def = documentDefinition({ ...reconInvoice, lines, placeOfSupply: { ...reconInvoice.placeOfSupply, interState: true }, totals: { ...reconTotals, cgst: 0, sgst: 0, igst: 7126 } });
+  expectReconciles(def);
+  expect(printedTotals(def).extras.map(([k]) => k)).toEqual(['Bill discount', 'IGST', 'Round off']);
+});
+
+test('the credit note totals column adds up', () => {
+  const lines = [{ hsnSac: '6206', description: 'Blouse', taxable: 47520, gstRateBp: 500, cgst: 1188, sgst: 1188, igst: 0, total: 49896 }];
+  expectReconciles(documentDefinition({ ...OLD.credit_note, lines, totals: { gross: 49896, taxable: 47520, cgst: 1188, sgst: 1188, igst: 0, roundOff: 4, total: 49900 } }));
+});
+
+test('the quotation totals column adds up through its one GST line', () => {
+  const def = documentDefinition({ ...reconInvoice, docType: 'quotation', title: 'Quotation', number: 'V/QO/2627/0001', validUntil: '2026-03-08' });
+  expectReconciles(def);
+  expect(printedTotals(def).extras.map(([k]) => k)).toEqual(['Bill discount', 'GST', 'Round off']);
 });

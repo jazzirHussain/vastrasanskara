@@ -243,7 +243,7 @@ function bankBlock(seller) {
 }
 
 const SIGN_W = 230;
-const SIGN_H = 84;
+const SIGN_H = 74;
 
 function signatureBox(seller, signature) {
   return {
@@ -253,8 +253,8 @@ function signatureBox(seller, signature) {
         margin: [0, -SIGN_H, 0, 0],
         stack: [
           signature
-            ? { image: signature, fit: [120, 46], alignment: 'center', margin: [0, 10, 0, 4] }
-            : { text: '', margin: [0, 48, 0, 0] },
+            ? { image: signature, fit: [120, 42], alignment: 'center', margin: [0, 6, 0, 2] }
+            : { text: '', margin: [0, 42, 0, 0] },
           { text: 'Signature', bold: true, alignment: 'center', fontSize: 9 },
           { text: str(seller.legalName), alignment: 'center', fontSize: 9 },
         ],
@@ -270,9 +270,9 @@ export function closing(snapshot, { totalLabel = 'Total Amount', total = '', wor
   const extras = extraTotals.length
     ? [{
         table: { widths: ['*', 'auto'], body: extraTotals.map(([k, v]) => [{ text: str(k) }, { text: str(v), alignment: 'right' }]) },
-        layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 2, paddingBottom: () => 2 },
-        fontSize: 9.5,
-        margin: [0, 0, 0, 6],
+        layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 1, paddingBottom: () => 1 },
+        fontSize: 9,
+        margin: [0, 0, 0, 4],
       }]
     : [];
   const right = [
@@ -284,11 +284,11 @@ export function closing(snapshot, { totalLabel = 'Total Amount', total = '', wor
       },
       layout: {
         hLineWidth: () => 0.8, vLineWidth: () => 0, hLineColor: () => GOLD,
-        paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 7, paddingBottom: () => 7,
+        paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 5, paddingBottom: () => 5,
       },
     },
-    { text: 'Total Amount (in words)', bold: true, fontSize: 9.5, margin: [0, 10, 0, 2] },
-    { text: str(words), fontSize: 9, color: GREY, margin: [0, 0, 0, 8] },
+    { text: 'Total Amount (in words)', bold: true, fontSize: 9.5, margin: [0, 6, 0, 2] },
+    { text: str(words), fontSize: 9, color: GREY, margin: [0, 0, 0, 6] },
     signatureBox(s, signature),
   ];
   return {
