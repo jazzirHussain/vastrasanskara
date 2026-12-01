@@ -1,0 +1,73 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { apiFetch } from '../../lib/api.js';
+import { downloadFile } from '../../lib/download.js';
+import { uploadFile } from '../../lib/upload.js';
+import { IMPORT_MAX_BYTES, spreadsheetType } from '../imports/importsApi.js';
+
+export const MARKETING_KEY = ['marketing'];
+export const MARKETING_MAX_BYTES = IMPORT_MAX_BYTES;
+
+/** GET /v1/marketing/summary for one account (or all when `handle` is empty), last 12 weeks. */
+export function useMarketingSummary(handle, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: [...MARKETING_KEY, 'summary', handle || null],
+    queryFn: () => apiFetch('/v1/marketing/summary', { query: handle ? { handle } : {} }),
+    staleTime: 60_000,
+    enabled,
+  });
+}
+
+/** Saves the empty weekly sheet. */
+export const downloadMarketingTemplate = () => downloadFile('/v1/marketing/template.xlsx', { fallbackName: 'Marketing weekly template.xlsx' });
+
+/**
+ * Uploads a filled sheet and asks what saving it would do: `mutate(file)` resolves to
+ * `{ fileKey, fileName, rows, counts, idempotencyKey }`. The key is made once per checked file so a
+ * repeated "Save week" for the same file is saved once.
+ */
+export function usePreviewWeek() {
+  return useMutation({
+    mutationFn: async (file) => {
+      const fileKey = await uploadFile(file, 'marketing_sheet', { contentType: spreadsheetType(file) });
+      const fileName = file.name.slice(0, 120);
+      const preview = await apiFetch('/v1/marketing/uploads/preview', { method: 'POST', body: { fileKey, fileName } });
+      return { ...preview, fileKey, fileName, idempotencyKey: crypto.randomUUID() };
+    },
+  });
+}
+
+/** Saves a checked sheet's ready and replacing rows: `mutate({ fileKey, fileName, idempotencyKey })`. */
+export function useSaveWeek() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ fileKey, fileName, idempotencyKey }) =>
+      apiFetch('/v1/marketing/uploads', { method: 'POST', body: { fileKey, fileName }, idempotencyKey }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: MARKETING_KEY }),
+  });
+}
+
+/** How each scorecard status reads and its theme colour. */
+export const STATUS = {
+  on_track: { label: 'On track', colour: 'var(--vs-sage)' },
+  slipping: { label: 'Slipping', colour: 'var(--vs-bronze)' },
+  off_track: { label: 'Off track', colour: 'var(--vs-kumkum)' },
+  no_data: { label: 'Not enough data', colour: 'var(--vs-rule)' },
+};
+
+/**
+ * The verdict's tone: every scored goal met is on track, at least half met is slipping, fewer is
+ * off track; nothing scored yet has no tone.
+ */
+export function verdictTone({ met, total }) {
+  if (!total) return 'no_data';
+  if (met === total) return 'on_track';
+  return met * 2 >= total ? 'slipping' : 'off_track';
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** '23 Nov' for a week's Monday. */
+export const weekLabel = (ymd) => `${Number(ymd.slice(8, 10))} ${MONTHS[Number(ymd.slice(5, 7)) - 1]}`;
+
+/** '2,060' (Indian grouping), '—' for none. */
+export const count = (n) => (n === null || n === undefined ? '—' : Math.round(n).toLocaleString('en-IN'));

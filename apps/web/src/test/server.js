@@ -50,6 +50,18 @@ export const server = setupServer(
       tiles: {},
     }),
   ),
+  // Marketing: no weeks uploaded (the Home tile of users who may see marketing).
+  http.get('/v1/marketing/summary', () =>
+    HttpResponse.json({
+      handles: [],
+      latestWeek: null,
+      coverage: { handles: [], missing: [], new: [] },
+      scorecard: [],
+      verdict: { met: 0, total: 0, text: 'Not enough weeks yet' },
+      worth: { scope: 'instagram', weeks: [] },
+      trend: [],
+    }),
+  ),
   http.get('/v1/enquiries', () => HttpResponse.json({ items: [], nextCursor: null })),
   http.get('/v1/enquiries/follow-ups/count', () => HttpResponse.json({ count: 0, overdue: 0 })),
   http.get('/v1/appointments', () => HttpResponse.json({ items: [], nextCursor: null })),

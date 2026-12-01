@@ -7,6 +7,7 @@ import { server, asDesigner } from '../../test/server.js';
 import { asFrontDesk, asOwner } from '../../test/billing.js';
 import { renderApp } from '../../test/setup.js';
 import { dashboardFixture, dashboardIs, designerDashboard } from '../../test/dashboard.js';
+import { marketingServer } from '../../test/marketing.js';
 
 const attention = () => screen.findByRole('region', { name: 'Needs attention today' });
 
@@ -169,4 +170,23 @@ test('follow-up calls due and today\'s appointments are on Home', async () => {
   const calendar = screen.getByRole('region', { name: 'Today’s calendar' });
   expect(within(calendar).getByText('Meera')).toBeInTheDocument();
   expect(within(calendar).getByText('2 appointments')).toBeInTheDocument();
+});
+
+test('Home shows the marketing verdict with a link to the page', async () => {
+  asOwner();
+  marketingServer();
+  renderApp('/');
+  const tile = await screen.findByRole('region', { name: 'Marketing' });
+  expect(await within(tile).findByText('Marketing is on track: 3 of 5 goals met this week')).toBeInTheDocument();
+  expect(within(tile).getByTestId('marketing-tone')).toHaveAttribute('data-tone', 'slipping');
+  expect(within(tile).getByRole('link', { name: 'Open Marketing' })).toHaveAttribute('href', '/marketing');
+});
+
+test('designers get no marketing tile on Home', async () => {
+  asDesigner();
+  const seen = marketingServer();
+  renderApp('/');
+  await screen.findByRole('navigation', { name: 'Main' });
+  expect(screen.queryByRole('region', { name: 'Marketing' })).toBeNull();
+  expect(seen.summaries).toEqual([]);
 });
