@@ -6,7 +6,7 @@ import { addDaysYmd } from '@vs/shared/fy.js';
 import { server, asDesigner, customerFixture } from '../../test/server.js';
 import { renderApp } from '../../test/setup.js';
 import { asFrontDesk, asOwner } from '../../test/billing.js';
-import { todayYmd } from '../../components/DateLabel.jsx';
+import { shortDate, todayYmd } from '../../components/DateLabel.jsx';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -272,4 +272,19 @@ test('opening balance rows show their label and admins can cancel them', async (
   await userEvent.type(within(dialog).getByLabelText('Why is it being cancelled?'), 'Wrong amount');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, cancel the opening balance' }));
   await expect.poll(() => sent).toEqual({ version: 0, reason: 'Wrong amount' });
+});
+
+test('a quotation row is dated by its quotation date', async () => {
+  asFrontDesk();
+  server.use(
+    http.get('/v1/billing/invoices', () =>
+      HttpResponse.json({
+        items: [billRow({ id: 'd1', status: 'draft', number: null, date: null, quotation: { number: 'V/QO/2627/0007', date: ago(3), validUntil: ago(-4) }, total: null, balance: null, payStatus: null })],
+        nextCursor: null,
+      }),
+    ),
+  );
+  renderApp('/bills?tab=bills');
+  await screen.findByText('V/QO/2627/0007');
+  expect(screen.getByText(shortDate(ago(3)))).toBeInTheDocument();
 });

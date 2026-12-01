@@ -161,3 +161,11 @@ test('numbering: saving the quotation prefix sends only the prefixes, not unsave
   await expect.poll(() => sent).toBeTruthy();
   expect(sent).toEqual({ prefixes: { ...defaultBranch.prefixes, quotation: 'QT' } });
 });
+test('business: the signature picker offers only PNG and JPEG, as the server accepts', async () => {
+  asAdmin();
+  server.use(http.get('/v1/settings', () => HttpResponse.json(defaultSettings)), http.get('/v1/branch', () => HttpResponse.json(defaultBranch)));
+  renderApp('/settings');
+  await screen.findByLabelText('Upload signature');
+  const accepts = [...document.querySelectorAll('input[type="file"]')].map((i) => i.getAttribute('accept'));
+  expect(accepts).toEqual(['image/png,image/jpeg,image/webp', 'image/png,image/jpeg']);
+});

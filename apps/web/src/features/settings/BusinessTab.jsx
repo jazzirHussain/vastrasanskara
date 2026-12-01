@@ -147,7 +147,7 @@ export function BusinessTab({ draft, setDraft }) {
         )}
         <FileInput
           label="Upload signature"
-          accept="image/png,image/jpeg,image/webp"
+          accept="image/png,image/jpeg"
           placeholder="Choose an image"
           onChange={handleSignature}
           disabled={signing}
