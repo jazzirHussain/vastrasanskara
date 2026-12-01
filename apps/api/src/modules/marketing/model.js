@@ -13,7 +13,7 @@ const marketingWeekSchema = new mongoose.Schema({
   // IST business date of the Monday of the week.
   weekStart: { type: String, required: true },
   platform: { type: String, enum: MARKETING_PLATFORMS, required: true },
-  // Lower-case, leading @ kept.
+  // Lower-case with one leading @ (normaliseHandle).
   handle: { type: String, required: true },
   posts: required,
   reels: required,
@@ -32,7 +32,8 @@ const marketingWeekSchema = new mongoose.Schema({
   },
 });
 marketingWeekSchema.plugin(commonFields);
-marketingWeekSchema.index({ branchId: 1, handle: 1, weekStart: 1 }, { name: 'handle_week', unique: true });
+// One row per account (platform and handle: one name can be on Instagram and Facebook) per week.
+marketingWeekSchema.index({ branchId: 1, platform: 1, handle: 1, weekStart: 1 }, { name: 'account_week', unique: true });
 marketingWeekSchema.index({ branchId: 1, weekStart: -1 }, { name: 'by_week' });
 
 export const MarketingWeek = mongoose.model('MarketingWeek', marketingWeekSchema, 'marketingWeeks');

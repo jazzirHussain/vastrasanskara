@@ -18,7 +18,7 @@ export const MARKETING_COLUMNS = Object.freeze([
   { key: 'reach', header: 'Reach', kind: 'count', required: false, example: 12000, help: 'Whole number; optional.' },
   { key: 'interactions', header: 'Interactions', kind: 'count', required: false, example: 640, help: 'Likes + comments + shares + saves; optional.' },
   { key: 'leads', header: 'Leads generated', kind: 'count', required: true, example: 6, help: 'DMs, calls and forms the team counts as leads.' },
-  { key: 'notes', header: 'Notes', kind: 'text', required: false, example: 'Bridal reel did well', help: 'Optional.' },
+  { key: 'notes', header: 'Notes', kind: 'text', required: false, example: 'EXAMPLE: Bridal reel did well', help: 'Optional. A row whose notes start with EXAMPLE is skipped.' },
 ]);
 
 const blank = (v) => v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
@@ -55,10 +55,27 @@ function readCount(raw) {
 }
 
 /**
+ * '@' plus the lower-cased name, whatever '@'s were typed ('VastraSanskara' and '@vastrasanskara'
+ * are one account). Null when nothing is left or the name has a space inside.
+ */
+export function normaliseHandle(raw) {
+  const name = String(raw ?? '').trim().replace(/^@+/, '').toLowerCase();
+  return name && !/\s/.test(name) ? `@${name}` : null;
+}
+
+/** One account (platform and handle): its id ('Instagram|@a', the summary's `account`) and label. */
+export const marketingAccount = ({ platform, handle }) => ({ id: `${platform}|${handle}`, platform, handle, label: `${platform} · ${handle}` });
+
+/** The template's example row (and any row copied from it) has notes starting EXAMPLE. */
+const isExample = (notes) => typeof notes === 'string' && /^example/i.test(notes.trim());
+
+/**
  * Reads one sheet row. `cells` is keyed by column key (raw cell values). Answers
  * `{ data, errors }`; `errors` is `[{ column, message }]` and `data` is null when there are any.
+ * An example row answers `{ data: null, errors: [], example: true }` and is not read.
  */
 export function parseMarketingRow(cells) {
+  if (isExample(cells.notes)) return { data: null, errors: [], example: true };
   const data = {};
   const errors = [];
   for (const col of MARKETING_COLUMNS) {
@@ -78,8 +95,9 @@ export function parseMarketingRow(cells) {
       if (!found) fail(`Choose one of: ${MARKETING_PLATFORMS.join(', ')}.`);
       else data.platform = found;
     } else if (col.kind === 'handle') {
-      const handle = String(raw).trim().toLowerCase();
-      if (handle.length > 100) fail('This is too long.');
+      const handle = normaliseHandle(raw);
+      if (!handle) fail('Write the account name without spaces, e.g. @vastrasanskara.');
+      else if (handle.length > 100) fail('This is too long.');
       else data.handle = handle;
     } else if (col.kind === 'count') {
       const n = readCount(raw);

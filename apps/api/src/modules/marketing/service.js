@@ -10,7 +10,7 @@ import { readMarketingFile } from './sheet.js';
 
 const FILE_PREFIX = 'marketing_sheet';
 
-/** The branch's stored `marketing_sheet` file: its bytes and the name to record. */
+/** The branch's stored `marketing_sheet` file: its bytes, and the name the browser sent to record. */
 async function storedFile(branchId, { fileKey, fileName }, storage) {
   if (!fileKey.startsWith(`${branchId}/${FILE_PREFIX}/`)) {
     throw validationError([{ path: 'fileKey', message: 'Upload the file first' }]);
@@ -24,14 +24,14 @@ async function storedFile(branchId, { fileKey, fileName }, storage) {
     for await (const chunk of Readable.from(body)) chunks.push(Buffer.from(chunk));
     buffer = Buffer.concat(chunks);
   }
-  return { buffer, fileName: head.fileName || head.name || fileName || 'upload' };
+  return { buffer, fileName: fileName ?? '' };
 }
 
-const keyOf = (d) => `${d.handle}|${d.weekStart}`;
+const keyOf = (d) => `${d.platform}|${d.handle}|${d.weekStart}`;
 
 /**
- * Checks a file: each row is `ready`, `replace` (that handle and week is already stored) or
- * `error` (bad cell, or the same handle and week earlier in the file).
+ * Checks a file: each row is `ready`, `replace` (that platform, handle and week is already stored)
+ * or `error` (bad cell, or the same platform, handle and week earlier in the file).
  */
 export async function previewUpload(branchId, input, { storage }) {
   const { buffer } = await storedFile(branchId, input, storage);
@@ -42,7 +42,7 @@ async function checkRows(branchId, buffer) {
   const parsed = await readMarketingFile(buffer);
   const wanted = parsed.filter((r) => r.data);
   const existing = wanted.length
-    ? await MarketingWeek.find({ branchId, handle: { $in: [...new Set(wanted.map((r) => r.data.handle))] }, weekStart: { $in: [...new Set(wanted.map((r) => r.data.weekStart))] } }, { handle: 1, weekStart: 1 }).lean()
+    ? await MarketingWeek.find({ branchId, handle: { $in: [...new Set(wanted.map((r) => r.data.handle))] }, weekStart: { $in: [...new Set(wanted.map((r) => r.data.weekStart))] } }, { platform: 1, handle: 1, weekStart: 1 }).lean()
     : [];
   const stored = new Set(existing.map(keyOf));
   const seen = new Set();
@@ -50,7 +50,7 @@ async function checkRows(branchId, buffer) {
     if (!r.data) return { rowNo: r.rowNo, status: 'error', data: null, errors: r.errors };
     const k = keyOf(r.data);
     if (seen.has(k)) {
-      return { rowNo: r.rowNo, status: 'error', data: null, errors: [{ column: 'Handle', message: 'This handle and week appear earlier in the file.' }] };
+      return { rowNo: r.rowNo, status: 'error', data: null, errors: [{ column: 'Handle', message: 'This platform, handle and week appear earlier in the file.' }] };
     }
     seen.add(k);
     return { rowNo: r.rowNo, status: stored.has(k) ? 'replace' : 'ready', data: r.data };
@@ -69,7 +69,7 @@ export async function saveUpload(branchId, input, actor, { storage }) {
     .filter((r) => r.status !== 'error')
     .map((r) => ({
       updateOne: {
-        filter: { branchId, handle: r.data.handle, weekStart: r.data.weekStart },
+        filter: { branchId, platform: r.data.platform, handle: r.data.handle, weekStart: r.data.weekStart },
         update: {
           $set: { ...r.data, upload: { by: actor.userId, at, fileName }, updatedBy: actor.userId },
           $setOnInsert: { branchId, createdBy: actor.userId },

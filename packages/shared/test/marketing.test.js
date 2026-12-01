@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { mondayOf, parseMarketingRow } from '../src/schemas/marketing.js';
+import { MARKETING_COLUMNS, mondayOf, normaliseHandle, parseMarketingRow } from '../src/schemas/marketing.js';
 
 test('any day moves to its Monday', () => {
   expect(mondayOf('2026-11-30')).toBe('2026-11-30');
@@ -21,4 +21,25 @@ test('missing handle, unknown platform, negative and text counts name their colu
   expect(cols({ reels: -1 })).toEqual(['Reels published']);
   expect(cols({ leads: 'lots' })).toEqual(['Leads generated']);
   expect(cols({ weekStart: 'soon' })).toEqual(['Week starting']);
+});
+
+test('a handle always has one leading @ and is lower-cased; empty or spaced handles are refused', () => {
+  expect(normaliseHandle('VastraSanskara')).toBe('@vastrasanskara');
+  expect(normaliseHandle(' @@VS_Bridal ')).toBe('@vs_bridal');
+  expect(normaliseHandle('@')).toBeNull();
+  expect(normaliseHandle('  ')).toBeNull();
+  expect(normaliseHandle('vastra sanskara')).toBeNull();
+  const ok = { weekStart: '2026-11-30', platform: 'Instagram', handle: 'vastrasanskara', posts: 1, reels: 1, followersGained: 1, totalFollowers: 1, reelViews: 1, leads: 1 };
+  expect(parseMarketingRow(ok).data.handle).toBe('@vastrasanskara');
+  expect(parseMarketingRow({ ...ok, handle: '@' }).errors.map((e) => e.column)).toEqual(['Handle']);
+  expect(parseMarketingRow({ ...ok, handle: 'vastra sanskara' }).errors.map((e) => e.column)).toEqual(['Handle']);
+});
+
+test('a row whose Notes start with EXAMPLE is skipped, not read', () => {
+  const ok = { weekStart: '2026-11-30', platform: 'Instagram', handle: '@a', posts: 1, reels: 1, followersGained: 1, totalFollowers: 1, reelViews: 1, leads: 1 };
+  expect(parseMarketingRow({ ...ok, notes: 'EXAMPLE: copy the layout' })).toEqual({ data: null, errors: [], example: true });
+  expect(parseMarketingRow({ ...ok, notes: ' example row', posts: 'x' })).toMatchObject({ data: null, errors: [], example: true });
+  expect(parseMarketingRow({ ...ok, notes: 'An example of a good week' }).data).toBeTruthy();
+  const example = Object.fromEntries(MARKETING_COLUMNS.map((c) => [c.key, c.example]));
+  expect(parseMarketingRow(example).example).toBe(true);
 });

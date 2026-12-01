@@ -30,13 +30,13 @@ Date: 2026-12-01 · Status: approved ("complete all 3" — the owner handed the 
 **Want:** the marketing team fills a standard weekly Excel; the operations manager uploads it every week; the system stores it and shows, at a glance, whether the marketing team is gaining worth, plus analytics per handle.
 
 ### The sheet (*Call:* the system provides the standard template)
-A downloadable `Marketing weekly template.xlsx` (first sheet "Weekly", one row per handle per week). Columns, in order:
+A downloadable `Marketing weekly template.xlsx` (first sheet "Weekly", headings only, one row per account per week; an account is a platform and handle, so the same handle on Instagram and Facebook is two accounts). The example row is on the "How to fill" sheet, and any row whose Notes start with "EXAMPLE" is skipped on upload, so an untouched template saves nothing. Columns, in order:
 
 | Column | Type | Notes |
 |---|---|---|
 | Week starting | date | Monday of the week (any day is moved back to its Monday) |
 | Platform | text | Instagram, Facebook, YouTube, Pinterest, WhatsApp, Other |
-| Handle | text | e.g. @vastrasanskara |
+| Handle | text | e.g. @vastrasanskara; stored lower-case with one leading @ (`vastrasanskara` and `@VastraSanskara` are the same); no spaces |
 | Posts published | whole number | |
 | Reels published | whole number | |
 | Stories published | whole number | optional |
@@ -53,7 +53,7 @@ Derived, not entered: views per reel = reel views ÷ reels; engagement rate = in
 ### Upload
 - New permission `marketing.write` (operations, admin) and `marketing.view` (operations, admin). Designers: none.
 - Upload page reuses the import engine's file reading (`apps/api/src/modules/imports/sheets.js`) but has its own routes in a new `marketing` module (the general import screen stays admin-only).
-- Upload shows a preview: each row as ready / will replace / error (with the cell and reason), then **Save week**. *Call:* a row for a (handle, week) already stored **replaces** it (the team corrects numbers); the preview says so. Errors block only their row.
+- Upload shows a preview: each row as ready / will replace / error (with the cell and reason), then **Save week**. *Call:* a row for a (platform, handle, week) already stored **replaces** it (the team corrects numbers); the preview says so. Errors block only their row.
 - Each stored week keeps who uploaded it and when, and the source file name.
 
 ### The page: Marketing

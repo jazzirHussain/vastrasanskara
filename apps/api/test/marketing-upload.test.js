@@ -30,18 +30,71 @@ const send = async (who, path, buffer, key) => {
 const preview = (who, buffer) => send(who, '/v1/marketing/uploads/preview', buffer);
 const save = (who, buffer, key = `mk${++keys}`) => send(who, '/v1/marketing/uploads', buffer, key);
 
-test('the template has the standard columns and one example row', async () => {
-  const ops = await loginAs(app, { roles: ['operations'] });
-  const r = await ops.agent.get('/v1/marketing/template.xlsx').buffer(true).parse((res, done) => {
+const template = (who) =>
+  who.agent.get('/v1/marketing/template.xlsx').buffer(true).parse((res, done) => {
     const c = [];
     res.on('data', (d) => c.push(d));
     res.on('end', () => done(null, Buffer.concat(c)));
   });
+
+test('the Weekly sheet has only the headings; the example row is on "How to fill"', async () => {
+  const ops = await loginAs(app, { roles: ['operations'] });
+  const r = await template(ops);
   expect(r.status).toBe(200);
-  const [weekly] = await readXlsx(r.body);
+  const [weekly, help] = await readXlsx(r.body);
   expect(weekly.name).toBe('Weekly');
-  expect(weekly.rows[0]).toEqual(HEADERS);
-  expect(weekly.rows).toHaveLength(2);
+  expect(weekly.rows).toEqual([HEADERS]);
+  expect(help.name).toBe('How to fill');
+  const flat = help.rows.map((x) => x.join(' '));
+  expect(flat.some((line) => line.includes('EXAMPLE'))).toBe(true);
+});
+
+test('the untouched template uploads with nothing to save and no errors', async () => {
+  const ops = await loginAs(app, { roles: ['operations'] });
+  const buf = (await template(ops)).body;
+  const p = await preview(ops, buf);
+  expect(p.status, JSON.stringify(p.body)).toBe(200);
+  expect(p.body).toEqual({ rows: [], counts: { ready: 0, replace: 0, error: 0 } });
+  const s = await save(ops, buf);
+  expect(s.status, JSON.stringify(s.body)).toBe(200);
+  expect(await MarketingWeek.countDocuments()).toBe(0);
+});
+
+test('a row copied from the example (notes start EXAMPLE) is skipped', async () => {
+  const ops = await loginAs(app, { roles: ['operations'] });
+  const r = await preview(ops, await sheet(row({ notes: 'EXAMPLE: Bridal reel did well' }), row({ handle: '@b' })));
+  expect(r.status, JSON.stringify(r.body)).toBe(200);
+  expect(r.body.rows.map((x) => [x.rowNo, x.status])).toEqual([[3, 'ready']]);
+  expect(r.body.counts).toEqual({ ready: 1, replace: 0, error: 0 });
+});
+
+test('a handle with or without @ is one account; a spaced handle errors its row', async () => {
+  const ops = await loginAs(app, { roles: ['operations'] });
+  const r = await preview(ops, await sheet(row({ handle: 'VastraSanskara' }), row({ handle: '@vastrasanskara' }), row({ handle: 'vastra sanskara' })));
+  expect(r.body.rows[0]).toMatchObject({ status: 'ready', data: { handle: '@vastrasanskara' } });
+  expect(r.body.rows[1].status).toBe('error');
+  expect(r.body.rows[2].errors.map((e) => e.column)).toEqual(['Handle']);
+});
+
+test('one handle on Instagram and Facebook in the same week are two accounts, both saved', async () => {
+  const ops = await loginAs(app, { roles: ['operations'] });
+  const buf = await sheet(row(), row({ platform: 'Facebook', leads: 2 }));
+  const p = await preview(ops, buf);
+  expect(p.body.rows.map((x) => x.status)).toEqual(['ready', 'ready']);
+  const s = await save(ops, buf);
+  expect(s.body.counts).toEqual({ ready: 2, replace: 0, error: 0 });
+  const docs = await MarketingWeek.find({ handle: '@vastrasanskara' }).sort({ platform: 1 }).lean();
+  expect(docs.map((d) => [d.platform, d.leads])).toEqual([['Facebook', 2], ['Instagram', 6]]);
+  const again = await preview(ops, await sheet(row({ platform: 'Facebook' })));
+  expect(again.body.rows[0].status).toBe('replace');
+});
+
+test('the file name recorded is the one the browser sent', async () => {
+  const ops = await loginAs(app, { roles: ['operations'] });
+  const fileKey = await putFile(ops, await sheet(row()));
+  const r = await ops.agent.post('/v1/marketing/uploads').set('Idempotency-Key', 'fn1').send({ fileKey });
+  expect(r.status, JSON.stringify(r.body)).toBe(200);
+  expect((await MarketingWeek.findOne().lean()).upload.fileName).toBe('');
 });
 
 test('a designer cannot use marketing; operations and admin can', async () => {
@@ -84,11 +137,11 @@ test('bad cells error only their row and name the column', async () => {
   expect(r.body.counts).toEqual({ ready: 1, replace: 0, error: 4 });
 });
 
-test('a duplicate handle and week in one file errors the second row', async () => {
+test('a duplicate platform, handle and week in one file errors the second row', async () => {
   const ops = await loginAs(app, { roles: ['operations'] });
   const r = await preview(ops, await sheet(row(), row({ week: '2026-12-02' })));
   expect(r.body.rows.map((x) => x.status)).toEqual(['ready', 'error']);
-  expect(r.body.rows[1].errors[0].column).toBe('Handle');
+  expect(r.body.rows[1].errors[0]).toEqual({ column: 'Handle', message: 'This platform, handle and week appear earlier in the file.' });
 });
 
 test('save writes ready and replace rows, skips errors, and replaces a stored week', async () => {
