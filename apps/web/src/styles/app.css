@@ -1,12 +1,19 @@
 :root {
-  --vs-indigo: #2e336b;
-  --vs-ink: #1c1f3a;
-  --vs-chalk: #f4f5f9;
-  --vs-kumkum: #b8324a;
-  --vs-haldi: #c98a12;
-  --vs-neem: #3c7a56;
-  --vs-rule: #dadce8;
-  --vs-muted: #5c607a;
+  --vs-ivory: #f6f1e8;
+  --vs-sandal: #d9c7ae;
+  --vs-clay: #c2a484;
+  --vs-heritage: #4b3527;
+  --vs-bronze: #87653b;
+  --vs-sage: #7e8a6d;
+  --vs-kumkum: #8c2e2c;
+  /* Old names, same colours. */
+  --vs-indigo: #4b3527;
+  --vs-ink: #1d1a18;
+  --vs-chalk: #f6f1e8;
+  --vs-haldi: #87653b;
+  --vs-neem: #7e8a6d;
+  --vs-rule: #e4d8c6;
+  --vs-muted: #5e4f42;
   --vs-display: 'Young Serif', Georgia, serif;
   --vs-sidebar: 216px;
 }
