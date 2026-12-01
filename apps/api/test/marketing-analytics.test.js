@@ -115,7 +115,7 @@ test('verdict text matches the badge: on track, mostly on track, needs attention
 // --- route ---
 useTestDb();
 const app = buildTestApp();
-const { world, addEnquiry } = frontOfficeHelpers(app);
+const { world } = frontOfficeHelpers(app);
 
 async function seed(branchId, rows) {
   await MarketingWeek.insertMany(rows.map((r) => ({ branchId, platform: 'Instagram', upload: { at: new Date() }, ...wk(r.weekStart), ...r })));
