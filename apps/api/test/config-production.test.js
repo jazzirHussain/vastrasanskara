@@ -2,9 +2,9 @@ import { test, expect } from 'vitest';
 import { loadConfig } from '../src/config.js';
 
 const SAFE = {
-  NODE_ENV: 'production', MONGO_URI: 'mongodb+srv://u:p@cluster0.abcde.mongodb.net/vs', APP_ORIGIN: 'https://app.vastrasanskara.in',
-  API_ORIGIN: 'https://api.vastrasanskara.in', SESSION_SECRET: 's'.repeat(40), AWS_REGION: 'ap-south-1',
-  FILES_BUCKET: 'f', BACKUPS_BUCKET: 'b', MAIL_FROM: 'a@vastrasanskara.in',
+  NODE_ENV: 'production', MONGO_URI: 'mongodb+srv://u:p@cluster0.abcde.mongodb.net/vs', APP_ORIGIN: 'https://app.vastrasanskara.com',
+  API_ORIGIN: 'https://api.vastrasanskara.com', SESSION_SECRET: 's'.repeat(40), AWS_REGION: 'ap-south-1',
+  FILES_BUCKET: 'f', BACKUPS_BUCKET: 'b', MAIL_FROM: 'a@vastrasanskara.com',
 };
 const problems = (env) => {
   try {
@@ -17,7 +17,7 @@ const problems = (env) => {
 
 test('production refuses unsafe settings with one plain message', () => {
   const message = problems({
-    ...SAFE, STORAGE_ADAPTER: 'local', MAIL_ADAPTER: 'file', APP_ORIGIN: 'http://app.vastrasanskara.in',
+    ...SAFE, STORAGE_ADAPTER: 'local', MAIL_ADAPTER: 'file', APP_ORIGIN: 'http://app.vastrasanskara.com',
     SESSION_SECRET: 'change-me-dev-only-secret-at-least-32-chars', MONGO_URI: 'mongodb://localhost:27017/vs',
   });
   expect(message.split('\n')[0]).toBe('Production settings are not safe:');

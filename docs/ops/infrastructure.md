@@ -1,6 +1,6 @@
 # Production infrastructure — setup checklist
 
-Do these in order. `<domain>` is the business domain (e.g. `vastrasanskara.in`):
+Do these in order. `<domain>` is the business domain (e.g. `vastrasanskara.com`):
 the web app is served at `app.<domain>` and the API at `api.<domain>`. Region is
 `ap-south-1` (Mumbai) except the CloudFront certificate, which must be in `us-east-1`.
 
