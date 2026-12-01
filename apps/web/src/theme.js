@@ -1,12 +1,13 @@
-import { createTheme } from '@mantine/core';
+import { createTheme, defaultVariantColorsResolver } from '@mantine/core';
 
 // The heritage palette: Heritage Brown, Kumkum Red, Antique Bronze, Moss Sage on Silk Ivory.
 // Each tuple is centred on its token at shade 6 (Mantine's primary shade in light mode):
-// shades 0-5 tint towards white, 7-9 shade towards Charcoal.
-const heritage = ['#F1EFEE', '#DFDBD8', '#C2BAB6', '#A1968F', '#817268', '#645145', '#4B3527', '#423024', '#392A21', '#2F251E'];
-const kumkum = ['#F6EEEE', '#EAD9D9', '#D8B8B7', '#C39291', '#AF6D6B', '#9C4B4A', '#8C2E2C', '#762A28', '#602624', '#492220'];
-const bronze = ['#F5F3EF', '#E9E3DC', '#D6CBBC', '#C1AF99', '#AB9376', '#987B56', '#87653B', '#725634', '#5D472D', '#473826'];
-const sage = ['#F5F6F3', '#E8EAE5', '#D3D7CD', '#BCC2B3', '#A5AD99', '#909A81', '#7E8A6D', '#6B745C', '#575D4B', '#44473A'];
+// shades 0-5 tint towards Silk Ivory (so tints are warm, never pure white), 7-9 shade towards Charcoal.
+const heritage = ['#E8E2D9', '#D7CFC5', '#BCB1A6', '#A19388', '#827165', '#655144', '#4B3527', '#423024', '#392A21', '#2F251E'];
+const kumkum = ['#EEE1D9', '#E3CEC6', '#D2AFA8', '#C1908A', '#AE6C68', '#9C4B48', '#8C2E2C', '#762A28', '#602624', '#492220'];
+const bronze = ['#EDE6DA', '#E2D8C9', '#D0C1AD', '#BFAB92', '#AB9272', '#987A55', '#87653B', '#725634', '#5D472D', '#473826'];
+const gray = ['#EBE5DC', '#DDD6CD', '#C7BFB5', '#B1A79D', '#978C81', '#807368', '#6B5D51', '#5A4E44', '#4A4038', '#3A322C'];
+const sage = ['#ECE9DE', '#E0DED2', '#CDCEBE', '#BABEAB', '#A4AB94', '#90997F', '#7E8A6D', '#6B745C', '#575D4B', '#44473A'];
 
 export const tokens = Object.freeze({
   ivory: '#F6F1E8',
@@ -30,20 +31,35 @@ export const tokens = Object.freeze({
 const UI_FONT = 'Figtree, system-ui, -apple-system, "Segoe UI", sans-serif';
 export const DISPLAY_FONT = '"Young Serif", Georgia, serif';
 
-// Light-variant alerts colour their title and icon with shade 6, which is too pale for sage and
-// borderline for bronze as small text; draw them from shade 8 instead.
-const ALERT_TEXT = { neem: sage[8], green: sage[8], haldi: bronze[8], yellow: bronze[8] };
-export const alertStyles = (_theme, props) => {
-  const text = ALERT_TEXT[props.color];
-  return text ? { title: { color: text }, icon: { color: text } } : {};
+// Light and subtle text on a tint of the same hue: shade 6 of sage (3.1:1) and bronze (4.4:1)
+// is too pale for small text, so sage and bronze (and their aliases) use shade 8. This covers
+// Badge, Button, ActionIcon and Alert titles/icons in one place.
+const DARK_TEXT_COLORS = new Set(['bronze', 'haldi', 'yellow', 'sage', 'neem', 'green']);
+const variantColorResolver = (input) => {
+  const result = defaultVariantColorsResolver(input);
+  if ((input.variant === 'light' || input.variant === 'subtle') && DARK_TEXT_COLORS.has(input.color)) {
+    return { ...result, color: `var(--mantine-color-${input.color}-8)` };
+  }
+  return result;
 };
 
+// Dimmed text and the page/body surface come from the app's own warm variables.
+export const cssVariablesResolver = () => ({
+  variables: {},
+  light: {
+    '--mantine-color-dimmed': 'var(--vs-muted)',
+    '--mantine-color-body': 'var(--vs-card)',
+  },
+  dark: {},
+});
+
 export const theme = createTheme({
-  colors: { heritage, bronze, sage, kumkum, indigo: heritage, haldi: bronze, neem: sage, red: kumkum, yellow: bronze, green: sage },
+  colors: { gray, heritage, bronze, sage, kumkum, indigo: heritage, haldi: bronze, neem: sage, red: kumkum, yellow: bronze, green: sage },
   primaryColor: 'heritage',
   primaryShade: 6,
   // Sage[6] is too light for white text; auto-contrast gives filled sage charcoal text.
   // Note: autoContrast also applies to Mantine's built-in colours when they are filled.
+  variantColorResolver,
   autoContrast: true,
   luminanceThreshold: 0.2,
   black: tokens.charcoal,
@@ -72,7 +88,6 @@ export const theme = createTheme({
     Modal: { defaultProps: { radius: 'md', shadow: 'lg' } },
     Drawer: { defaultProps: { shadow: 'lg' } },
     Menu: { defaultProps: { shadow: 'md', radius: 'md' } },
-    Alert: { styles: alertStyles },
     Badge: { defaultProps: { tt: 'none' } },
     Button: { defaultProps: { fw: 600 } },
   },

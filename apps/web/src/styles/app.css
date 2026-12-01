@@ -102,7 +102,11 @@ body {
   background: var(--vs-clay);
 }
 
-.vs-nav-link:focus-visible,
+.vs-nav-link:focus-visible {
+  outline: 2px solid var(--vs-clay); /* clay on heritage brown 4.9:1; bronze would be 2.2:1 */
+  outline-offset: 2px;
+}
+
 .vs-bottom-link:focus-visible,
 .vs-row:focus-visible {
   outline: 2px solid var(--vs-haldi);

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { alertStyles, theme, tokens } from './theme.js';
+import { cssVariablesResolver, theme, tokens } from './theme.js';
 
 
 const lin = (c) => {
@@ -75,14 +75,49 @@ describe('heritage palette', () => {
     expect(text).toContain('--vs-ivory: #f6f1e8');
   });
 
-  it('draws sage and bronze alert titles from shade 8', () => {
-    for (const color of ['neem', 'green']) {
-      expect(alertStyles(theme, { color }).title.color).toBe(sage[8]);
+  it('draws light and subtle text for sage and bronze from shade 8', () => {
+    for (const color of ['bronze', 'haldi', 'yellow', 'sage', 'neem', 'green']) {
+      for (const variant of ['light', 'subtle']) {
+        const r = theme.variantColorResolver({ color, theme, variant });
+        expect(r.color).toBe(`var(--mantine-color-${color}-8)`);
+      }
+      expect(theme.variantColorResolver({ color, theme, variant: 'filled' }).color).not.toContain('-8)');
     }
-    for (const color of ['haldi', 'yellow']) {
-      expect(alertStyles(theme, { color }).icon.color).toBe(bronze[8]);
+    // other colours keep Mantine's defaults
+    expect(theme.variantColorResolver({ color: 'red', theme, variant: 'light' }).color).toBe('var(--mantine-color-red-light-color)');
+    const tint = (hex, over) => {
+      const mixc = (i) => Math.round(parseInt(over.slice(i, i + 2), 16) * 0.9 + parseInt(hex.slice(i, i + 2), 16) * 0.1);
+      return '#' + [1, 3, 5].map((i) => mixc(i).toString(16).padStart(2, '0')).join('');
+    };
+    for (const shade of [bronze, sage]) {
+      for (const bg of [tokens.ivory, '#FBF8F2']) {
+        expect(contrast(shade[8], tint(shade[6], bg))).toBeGreaterThanOrEqual(4.5);
+      }
     }
-    expect(alertStyles(theme, { color: 'red' })).toEqual({});
-    expect(contrast(sage[8], sage[0])).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('warms gray and tints towards ivory', () => {
+    const { gray } = theme.colors;
+    expect(gray).toHaveLength(10);
+    expect(contrast(gray[6], tokens.ivory)).toBeGreaterThanOrEqual(4.5); // dimmed text, descriptions
+    expect(contrast(gray[5], '#FBF8F2')).toBeGreaterThanOrEqual(3); // placeholders
+    for (const p of [heritage, bronze, sage, kumkum, gray]) {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(p[0].slice(i, i + 2), 16));
+      expect(r).toBeGreaterThanOrEqual(g); // warm: red >= green >= blue
+      expect(g).toBeGreaterThanOrEqual(b - 2);
+      expect(r).toBeLessThan(250); // not pure white
+    }
+  });
+
+  it('maps dimmed text and the body to the vs variables', () => {
+    const { light } = cssVariablesResolver(theme);
+    expect(light['--mantine-color-dimmed']).toBe('var(--vs-muted)');
+    expect(light['--mantine-color-body']).toBe('var(--vs-card)');
+  });
+
+  it('keeps the sidebar focus ring visible on heritage brown', () => {
+    const block = appCss.match(/\.vs-nav-link:focus-visible[^{]*\{[^}]*\}/)[0];
+    expect(block).toContain('var(--vs-clay)');
+    expect(contrast(tokens.clay, tokens.heritage)).toBeGreaterThanOrEqual(3);
   });
 });
