@@ -4,7 +4,7 @@ Live log of the go-live, stage by stage. The step-by-step reference is
 [`infrastructure.md`](infrastructure.md) (sections referenced below); this file records **what has
 actually been done, the decisions taken, and what comes next**. Update it at the end of every stage.
 
-Last updated: 2026-12-02 (Stages 0, 1, 2, 3, 6 done; 4 done except nginx has no release yet; 5 pending AWS review; 7 blocked on AWS account verification; 8 API live)
+Last updated: 2026-12-04 (Stages 0, 1, 2, 3, 6 done; 4 done except nginx has no release yet; 5 pending AWS review; 7 switched to the existing CloudFront distribution in the old account; 8 API live)
 
 ## Decisions
 
@@ -18,7 +18,8 @@ Last updated: 2026-12-02 (Stages 0, 1, 2, 3, 6 done; 4 done except nginx has no 
 | Domain / DNS | **vastrasanskara.com**, DNS at **GoDaddy** (nameservers `ns69/ns70.domaincontrol.com`). Records are added by hand in GoDaddy → DNS Management. App at `app.vastrasanskara.com`, API at `api.vastrasanskara.com`. The root and `www` point to Vercel (a separate website) and are left alone. |
 | Server IP | **No Elastic IP** (decided 2026-12-02 by the user): the EC2 default public IP is used. After any stop/start, update the Atlas allow-list (IP) and the `api` DNS record at GoDaddy by hand. Reboots are safe. Never allow 0.0.0.0/0 in Atlas. |
 | Database | **New dedicated MongoDB Atlas cluster** in AWS Mumbai. Production **starts clean** — the old `swiftgst` cluster only held test data; nothing is migrated. |
-| Old environment | Old account 549803795388 / old `swiftgst` cluster are not part of production. The database password pasted in chat on 2026-12-01 must still be **rotated** on that cluster. |
+| Old environment | Old account 549803795388 / old `swiftgst` cluster are not part of production. The database password pasted in chat on 2026-12-01 was **not rotated**: the user dropped it on 2026-12-02 (test-data cluster only). |
+| CloudFront (decided 2026-12-04 by the user) | The new account **cannot create CloudFront distributions** (`AccessDenied: Your account must be verified…`, AWS Support not pursued). Production therefore uses the **existing CloudFront distribution** (domain `d3mmrzwue45i79.cloudfront.net`, currently serving `app.`). That distribution sits in the **old account 549803795388**, not in 907525912463, so this CLI profile cannot read or change it (`list-distributions` is empty here). Its ID is not yet recorded. See Stage 7. |
 
 ## Stages
 
@@ -26,14 +27,14 @@ Last updated: 2026-12-02 (Stages 0, 1, 2, 3, 6 done; 4 done except nginx has no 
 |---|---|---|
 | 0 | Account access, MFA, CLI profile, budget alert | ✅ Done 2026-12-02 |
 | 1 | Domain and certificates (§1) | ✅ Certificate ISSUED 2026-12-02 (validation CNAME at GoDaddy) |
-| 2 | Storage buckets: files + backups, Object Lock (§3) | ✅ Done 2026-12-02 (lifecycle rules per branch still to add) |
+| 2 | Storage buckets: files + backups, Object Lock, lifecycle rules (§3) | ✅ Done 2026-12-02 (lifecycle rules added for branch `6b0fa8134701a1b850fb7079`) |
 | 3 | Database: Atlas cluster, app user, network access (§4) | ✅ Done 2026-12-02 (MongoDB 8.0.28, M0; Atlas allows 65.2.80.123 only) |
 | 4 | Server: EC2 t4g.small, default public IP (no Elastic IP, see Decisions), IAM role, nginx, TLS (§5) | ⏳ Instance running, nginx + TLS done, Atlas IP added, DNS api → 65.2.80.123; app/pm2 and git checkout, WinSCP not done |
 | 5 | Email: SES domain, DKIM/SPF/DMARC, production access (§6) | ⏳ Domain verified and DKIM SUCCESS 2026-12-02; production access request PENDING (AWS review); DMARC duplicate removed |
 | 6 | Configuration: SSM parameters `/vastrasanskara/prod/*` (§7) | ✅ Done 2026-12-02 (13 parameters) |
-| 7 | Web hosting: S3 + CloudFront + headers (§2) | ⏳ Blocked 2026-12-02: CloudFront needs account verification (AWS Support). Bucket, OAC and headers policy are done |
-| 8 | GitHub OIDC deploy role + `production` environment, first deploy, bootstrap owner (§9, §10) | ⏳ First API deploy LIVE 2026-12-02 (commit 7511e1b): `https://api.vastrasanskara.com/v1/health` → db ok, worker ok. Web build uploaded to S3. Still to do: CloudFront ID variable (Stage 7), bootstrap owner (§10) |
-| 9 | Monitoring: CloudWatch agent, health check, job-failure alarm, EC2 recovery, EBS snapshots (§8) | ⬜ |
+| 7 | Web hosting: S3 + CloudFront + headers (§2) | ⏳ Changed 2026-12-04: the new account cannot create CloudFront, so the **existing distribution** (old account 549803795388) will front `app.` instead. Needs the old account's access and a cross-account plan (see Stage 7). Bucket, OAC and headers policy in the new account are done |
+| 8 | GitHub OIDC deploy role + `production` environment, first deploy, bootstrap owner (§9, §10) | ⏳ First API deploy LIVE 2026-12-02 (commit 7511e1b): `https://api.vastrasanskara.com/v1/health` → db ok, worker ok. Web build uploaded to S3. Bootstrap owner done 2026-12-02 (branch `6b0fa8134701a1b850fb7079`). Still to do: CloudFront ID variable (Stage 7), browser login check at `app.` (after Stage 7) |
+| 9 | Monitoring (§8): **skipped by the user 2026-12-02**. Not created: EC2 status-check alarm with auto-recovery, Route 53 health check, EBS snapshots (DLM), job-failure metric filter, CloudWatch agent, external uptime pinger. Reason: auto-recovery would not keep the server reachable, because the public IP changes and must be updated by hand. Job failures are covered by the app's owner alerts (email + in-app, `system.job_failed`). Outages are reported by the client directly | ⏭️ Skipped |
 
 ## Done so far
 
@@ -60,7 +61,11 @@ Last updated: 2026-12-02 (Stages 0, 1, 2, 3, 6 done; 4 done except nginx has no 
 - Live: `https://api.vastrasanskara.com/v1/health` → `{"db":"ok","worker":"ok"}`. Deploy run for commit `7511e1b`: CI test and e2e pass, API deployed over SSM, web uploaded to S3. Only "Invalidate CloudFront" fails (no distribution yet).
 - Fixes made on the way: CI lint (unused variable), a web test that leaked the saved Home filter between tests (CI runs Node 22; the local machine runs Node 26), the IAM trust subject (this repo uses immutable GitHub IDs: `repo:jazzirHussain@69746137/vastrasanskara@1465738071:environment:production`), the server had no `deploy` user or checkout (created 2026-12-02, guide §5.6), and the deploy script ran the logger before NODE_ENV was set (`export NODE_ENV=production` in `main`).
 - GitHub variable `CLOUDFRONT_DISTRIBUTION_ID` was set to `i`, not a distribution ID. Clear it until Stage 7 is done.
-- Still to do: bootstrap owner (guide §10, run by the user on the instance, password not in chat); CloudFront variable after Stage 7.
+- Job check 2026-12-02 (read-only): worker heartbeat current; all scheduled jobs ran on time except **backup**, which fails with `spawn mongodump ENOENT`: MongoDB Database Tools (`mongodump`) is not installed on the server. The backups bucket is empty (0 objects). Must be fixed before go-live. Only one job failure is recorded.
+  - Fixed 2026-12-02: MongoDB Database Tools 100.20.1 installed on the server via SSM (`dnf install` of the fastdl RPM, `mongodump --version` OK). Verified 2026-12-02 with a manual run of the backup handler on the server: `mongodump/2026/12/02/1123.archive.gz` (9,220 bytes, SSE-S3, Object Lock COMPLIANCE until 2027-01-06); no new `jobFailures` entry. The next scheduled run is 06:30 UTC.
+- `reports-gst-pack` checked: it queues the previous month's GST pack once per branch on the 2nd (from 09:00 IST). The 15-minute schedule is only a cheap check. Only one run exists (November, created 2026-12-02 05:15 UTC).
+- Bootstrap done 2026-12-02 (guide §10): branch `6b0fa8134701a1b850fb7079`, owner account `6b0fa8134701a1b850fb7084`. Run as the `deploy` user with the variables passed through `env` (plain `sudo` drops them). Password typed at the hidden prompt, not stored.
+- Still to do: CloudFront variable after Stage 7.
 - Earlier note: GitHub Actions was disabled at the first push (no run was created for it). Enabled 2026-12-02. Deploy runs before the fixes:
   - `3724dfa`: CI failed at lint. Fixed in `e0a55e8`.
   - `e0a55e8`: CI test failed in 3 web dashboard tests, fixed in `aa45c8c` / `bc0da39`.
@@ -81,7 +86,16 @@ Last updated: 2026-12-02 (Stages 0, 1, 2, 3, 6 done; 4 done except nginx has no 
 - CloudFront origin access control `E2SPBPPVS2V4RX` (`vastrasanskara-prod-web-oac`).
 - Response headers policy `e7006250-9afb-4d0c-812a-84a474110629` (`vastrasanskara-prod-security`): HSTS, CSP as in the guide, nosniff, referrer policy.
 - Distribution NOT created. Error: `AccessDenied: Your account must be verified before you can add new CloudFront resources.` Needs AWS Support (console → Support) to verify the account for CloudFront with alternate domain names.
+- Retried 2026-12-02 (later): `aws cloudfront create-distribution --profile vastrasanskara` with the full config (alias `app.vastrasanskara.com`, the us-east-1 certificate, OAC `E2SPBPPVS2V4RX`, headers policy `e7006250…`, 403/404 → /index.html 200). Same `AccessDenied: Your account must be verified…`. Still blocked on AWS Support.
 - Once verified: create the distribution with alias `app.vastrasanskara.com`, the us-east-1 certificate, OAC `E2SPBPPVS2V4RX`, SPA error pages (403/404 → /index.html, 200), price class 200. Then the bucket policy for CloudFront, and at GoDaddy change `app` CNAME from the old `d3mmrzwue45i79.cloudfront.net` to the new distribution domain.
+- **Decision 2026-12-04: use the existing distribution instead** (the new account cannot create one). Points that must be settled before this works:
+  - The distribution is in old account 549803795388. Its distribution ID is not recorded here yet; get it from that account's console (CloudFront → distributions, domain `d3mmrzwue45i79.cloudfront.net`).
+  - The alias `app.vastrasanskara.com` can sit on only one distribution at a time. It has to be removed from the old distribution's alternate domain names, then added to it again, or the old one must be repointed.
+  - ACM certificates cannot be moved between accounts. The us-east-1 certificate in 907525912463 (`359a944d…`) cannot be attached there. The old account needs its own us-east-1 certificate for `app.vastrasanskara.com` (DNS validation at GoDaddy, same as Stage 1), or an imported one.
+  - Origin: the S3 bucket `vastrasanskara-prod-web` is in the new account. Add an origin with a new OAC in the old account, and a bucket policy here that allows only that distribution's ARN (`cloudfront.amazonaws.com`, condition `AWS:SourceArn`).
+  - The old distribution is serving the old app today, so repoint it only after the new web build is checked. Keep the old origin until then.
+  - Confirm with the user before any change in account 549803795388, since it is outside this rollout's account.
+  - The GitHub variable `CLOUDFRONT_DISTRIBUTION_ID` must be set to the old distribution's ID once known. The deploy role's invalidation permission is `*`, so it reaches that ID but the policy must be narrowed later, and it will need that account's resource ARN.
 
 ### Stage 6 — 2026-12-02
 - SSM parameters under `/vastrasanskara/prod/` (13): String values NODE_ENV, PORT, APP_ORIGIN, API_ORIGIN, AWS_REGION, FILES_BUCKET, BACKUPS_BUCKET, MAIL_ADAPTER, MAIL_FROM (`Vastrasanskara <no-reply@vastrasanskara.com>`), STORAGE_ADAPTER, FILES_OBJECT_LOCK. SecureString: SESSION_SECRET (generated with openssl, 48 random bytes) and MONGO_URI (Atlas URI set from the clipboard; checked: mongodb+srv, host mongodb.net, database vastrasanskara).
@@ -113,9 +127,24 @@ Last updated: 2026-12-02 (Stages 0, 1, 2, 3, 6 done; 4 done except nginx has no 
 ### Stage 2 — 2026-12-02
 - `vastrasanskara-prod-files` (ap-south-1): Object Lock on (no default retention), versioning on, SSE-S3 encryption, all public access blocked, CORS for `https://app.vastrasanskara.com`.
 - `vastrasanskara-prod-backups` (ap-south-1): Object Lock on with 35-day compliance default, versioning on, encryption on, all public access blocked, lifecycle to Glacier after 30 days, expiry after 8 years.
-- Still to do: per-branch lifecycle rules on the files bucket (`reports/` 90 days, `import_file/` 30 days). They need the branch id, which `bootstrap.js` prints on first run (Stage 4/8).
+- Lifecycle rules done 2026-12-02 (branch `6b0fa8134701a1b850fb7079`): `branch-reports-90d` (`reports/`, 90 days), `branch-import-files-30d` (`import_file/`, 30 days), `noncurrent-versions-90d` (whole bucket, 90 days). Verified with `get-bucket-lifecycle-configuration`.
 
-## Next step
+## Next step — CloudFront in the old account (decided 2026-12-04)
+CloudFront stays in account 549803795388. Everything else stays in 907525912463. Work in the old account is done by the user (the CLI profile `vastrasanskara` must not be used there).
+
+Needed from the user:
+1. ✅ Distribution ID **E17XL6UCQT1WXJ** (domain `d3mmrzwue45i79.cloudfront.net`). ARN: `arn:aws:cloudfront::549803795388:distribution/E17XL6UCQT1WXJ`.
+2. ✅ Old account, us-east-1 ACM certificate for `app.vastrasanskara.com` issued and validated (2026-12-04).
+3. Old account: remove `app.vastrasanskara.com` from the current distribution's alternate domain names (only one distribution can hold it). The old app is down from that moment until step 6 finishes. Confirm the timing before doing it.
+4. ✅ Old account (done 2026-12-04; the distribution now has 2 origins, the old one is removed after step 7 is verified): on the distribution, add origin `vastrasanskara-prod-web.s3.ap-south-1.amazonaws.com` with a new OAC (sign requests, S3). Default root object `index.html`. Error pages 403 and 404 → `/index.html`, 200. Alternate domain `app.vastrasanskara.com`, the step 2 certificate, redirect HTTP → HTTPS. Price class 200. The response headers policy must be created in the old account (policies do not cross accounts): copy the values from `e7006250-9afb-4d0c-812a-84a474110629` (HSTS, CSP, nosniff, referrer policy as in infrastructure.md §2).
+5. ✅ Old account (2026-12-04): role `arn:aws:iam::549803795388:role/vastrasanskara-prod-cloudfront-invalidate`, trusted by the new deploy role, with `cloudfront:CreateInvalidation` on E17XL6UCQT1WXJ only.
+6. ✅ New account (2026-12-04): bucket policy on `vastrasanskara-prod-web` allows `cloudfront.amazonaws.com` `s3:GetObject` only when `AWS:SourceArn` = `arn:aws:cloudfront::549803795388:distribution/E17XL6UCQT1WXJ`. Deploy role `deploy`: `cloudfront:CreateInvalidation` `*` replaced by `sts:AssumeRole` on the step 5 role.
+7. ✅ GitHub `production` variables set by the user (2026-12-04): `CLOUDFRONT_DISTRIBUTION_ID` = `E17XL6UCQT1WXJ`, `CLOUDFRONT_ROLE_ARN` = the step 5 role ARN. Not yet verified by a deploy run.
+8. GoDaddy: `app` CNAME → the distribution's domain (`xxxx.cloudfront.net`), replacing `d3mmrzwue45i79.cloudfront.net`. Can be done last, once the new distribution answers.
+
+Deploy workflow (`.github/workflows/deploy.yml`): the invalidation step now assumes `CLOUDFRONT_ROLE_ARN` before running. Until step 5 and 7 are done, pushes to `main` will fail at "Invalidate CloudFront" after the upload.
+
+## Next step (earlier, still relevant for Stage 5/8)
 1. Add the CNAME above in GoDaddy (deferred by the user on 2026-12-02) and wait until the certificate status is **Issued**:
    `aws acm describe-certificate --profile vastrasanskara --region us-east-1 --certificate-arn <arn above> --query Certificate.Status`
 2. Then Stage 3: Atlas cluster (needs the user to create it in the Atlas console, M0 or the chosen tier).

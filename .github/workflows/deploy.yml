@@ -82,6 +82,14 @@ jobs:
           aws s3 cp apps/web/dist/index.html "s3://${WEB_BUCKET}/index.html" \
             --cache-control "no-cache"
 
+      # CloudFront lives in the old account (549803795388); the new account's deploy role cannot
+      # invalidate it directly (CloudFront has no resource policies). Chain into the role there.
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.CLOUDFRONT_ROLE_ARN }} # role in the old account, trusts the deploy role
+          role-chaining: true
+          aws-region: us-east-1
+
       - name: Invalidate CloudFront
         run: |
           aws cloudfront create-invalidation \
