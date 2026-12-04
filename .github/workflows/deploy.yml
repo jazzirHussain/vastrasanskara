@@ -89,7 +89,7 @@ jobs:
           role-to-assume: ${{ vars.CLOUDFRONT_ROLE_ARN }} # role in the old account, trusts the deploy role
           role-chaining: true
           role-skip-session-tagging: true # the old role's trust does not allow sts:TagSession
-          aws-region: us-east-1
+          aws-region: ap-southeast-2 # the old account can only be used in Sydney
 
       - name: Invalidate CloudFront
         run: |
