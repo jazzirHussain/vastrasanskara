@@ -10,7 +10,35 @@ permissions:
   contents: read
 
 jobs:
+  # Tests and e2e run for pull requests and for feat/fix/perf/refactor/revert commits only.
+  # Chore, docs, ci and build pushes skip them (about a minute of runner time saved per push).
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        env:
+          EVENT: ${{ github.event_name }}
+          SUBJECT: ${{ github.event.head_commit.message }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            run=true
+          else
+            subject=$(printf '%s\n' "$SUBJECT" | head -n 1)
+            pattern='^(feat|fix|perf|refactor|revert)(\([^)]*\))?!?:'
+            if [[ "$subject" =~ $pattern ]]; then
+              run=true
+            else
+              run=false
+            fi
+          fi
+          echo "subject: ${subject:-n/a}; run tests: $run"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   test:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -38,6 +66,8 @@ jobs:
   # The phone-sized journeys (apps/e2e): a production build of the web app against the API,
   # worker and an in-memory MongoDB, in Chromium.
   e2e:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
