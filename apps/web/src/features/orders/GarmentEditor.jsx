@@ -13,6 +13,7 @@ import {
 } from '@mantine/core';
 import { useAuth } from '../../auth/AuthContext.js';
 import { References } from './new/GarmentsStep.jsx';
+import { ProductField } from './ProductField.jsx';
 import { useGarmentUpdate } from './ordersApi.js';
 
 const keysOf = (refs) => refs.map((r) => r.key ?? r);
@@ -25,6 +26,7 @@ function fromGarment(g) {
     price: g.agreedPrice === undefined ? '' : g.agreedPrice / 100,
     dueDate: g.dueDate ?? '',
     referenceKeys: g.referenceKeys,
+    catalogItemId: g.catalogItemId ?? null,
   };
 }
 
@@ -37,6 +39,7 @@ function toPatch(draft) {
     agreedPrice: Math.round(Number(draft.price) * 100),
     dueDate: draft.dueDate || null,
     referenceKeys: keysOf(draft.referenceKeys),
+    catalogItemId: draft.catalogItemId ?? null,
   };
 }
 
@@ -62,9 +65,10 @@ export function GarmentEditor({ order, garment, opened, onClose }) {
         'designNotes',
         'dueDate',
         'referenceKeys',
+        'catalogItemId',
         ...(showPrice ? ['agreedPrice'] : []),
       ]
-    : ['designNotes', 'referenceKeys'];
+    : ['designNotes', 'referenceKeys', 'catalogItemId'];
   const before = toPatch(fromGarment(garment));
   const after = toPatch(draft);
   const changes = Object.fromEntries(
@@ -101,6 +105,7 @@ export function GarmentEditor({ order, garment, opened, onClose }) {
                   onChange={(v) => set({ price: v })}
                 />
               )}
+              <ProductField type={garment.type} value={draft.catalogItemId} onChange={(catalogItemId) => set({ catalogItemId })} />
               <TextInput
                 label="Fabric"
                 value={draft.fabric}

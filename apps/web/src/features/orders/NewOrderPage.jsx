@@ -81,6 +81,7 @@ export function orderBody(draft, latest) {
     enquiryId: draft.enquiryId ?? null,
     garments: draft.garments.map((g) => ({
       type: g.type,
+      catalogItemId: g.catalogItemId ?? null,
       description: g.description.trim(),
       fabric: g.fabric.trim(),
       designNotes: g.designNotes.trim(),
