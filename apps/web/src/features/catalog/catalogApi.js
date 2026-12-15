@@ -21,3 +21,13 @@ export function useSaveItem() {
   });
   return { ...mutation, refresh };
 }
+
+/** The active products a garment of this type can be billed as (names and units only). */
+export function useProductsForType(type) {
+  return useQuery({
+    queryKey: ['products-for-type', type],
+    queryFn: () => apiFetch('/v1/catalog/products-for-type', { query: { type } }),
+    enabled: Boolean(type),
+    staleTime: 60_000,
+  });
+}

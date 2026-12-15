@@ -48,11 +48,11 @@ async function assertStockItemExists(branchId, stockItemId, session) {
   }
 }
 
-// One active item per garment type and per extra charge.
+// One active item per extra charge. Several products may share a garment type (M13): the type
+// drives measurements, the product drives the bill line.
 async function assertMappingFree(branchId, item, selfId, session) {
   if (!item.active) return;
   const taken = [];
-  if (item.garmentTypes.length) taken.push({ garmentTypes: { $in: item.garmentTypes } });
   if (item.chargeFor) taken.push({ chargeFor: item.chargeFor });
   if (!taken.length) return;
   const other = await CatalogItem.findOne(
@@ -141,9 +141,33 @@ export async function getItemsByIds(branchId, ids, session) {
   return new Map(items.map((item) => [String(item._id), item]));
 }
 
-/** The active item that bills a garment type, or null. */
+/** The active products linked to a garment type, as { id, name, unit } (no prices or tax). */
+export async function productsForGarmentType(branchId, type) {
+  const items = await CatalogItem.find({ branchId, active: true, garmentTypes: type }, { name: 1, unit: 1 }).sort({ name: 1 }).lean();
+  return items.map((i) => ({ id: String(i._id), name: i.name, unit: i.unit }));
+}
+
+/**
+ * The product that bills a garment line when none is chosen: only when exactly one active product
+ * is linked to the type. Several products mean the choice is staff's, so null (issue then refuses).
+ */
 export async function itemForGarmentType(branchId, type, session) {
-  return CatalogItem.findOne({ branchId, active: true, garmentTypes: type }).session(session ?? null).lean();
+  const matches = await CatalogItem.find({ branchId, active: true, garmentTypes: type }).limit(2).session(session ?? null).lean();
+  return matches.length === 1 ? matches[0] : null;
+}
+
+/** The item when it is an active garment product linked to `type`, else null. */
+export async function productForType(branchId, itemId, type, session) {
+  const item = await CatalogItem.findOne({ _id: itemId, branchId }).session(session ?? null).lean();
+  const ok = item && item.active && ['garment', 'stitching_service'].includes(item.kind) && item.garmentTypes.includes(type);
+  return ok ? item : null;
+}
+
+/** Throws 422 PRODUCT_NOT_FOR_TYPE unless `itemId` is an active garment product linked to `type`. */
+export async function assertProductForType(branchId, itemId, type, session) {
+  const item = await productForType(branchId, itemId, type, session);
+  if (!item) throw businessRule('PRODUCT_NOT_FOR_TYPE', 'Choose a product for this garment type');
+  return item;
 }
 
 /** The active item that bills an extra charge ('rush', 'alteration', 'rework'), or null. */

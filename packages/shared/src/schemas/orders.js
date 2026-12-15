@@ -9,6 +9,7 @@ export { ymd };
 /** One garment line of a new order; `quantity` > 1 makes a batch of identical garments. */
 export const garmentInputSchema = z.strictObject({
   type: garmentTypeKey,
+  catalogItemId: objectId.nullable().default(null),
   description: z.string().trim().min(1).max(500),
   fabric: z.string().trim().max(300).default(''),
   designNotes: z.string().trim().max(2000).default(''),
@@ -63,6 +64,7 @@ export const garmentPatchSchema = z
     dueDate: ymd.nullable(),
     referenceKeys: z.array(z.string().min(1).max(300)).max(10),
     measurementId: objectId.nullable(),
+    catalogItemId: objectId.nullable(),
   })
   .partial()
   .refine((value) => Object.keys(value).length > 0, 'Nothing to update');

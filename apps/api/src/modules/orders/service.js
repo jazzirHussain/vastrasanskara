@@ -17,6 +17,7 @@ import { getMeasurement } from '../measurements/service.js';
 import { readSettings } from '../settings/service.js';
 import { garmentFacts, planNewGarments } from '../stock/service.js';
 import { getUserNames, isActiveDesigner } from '../users/service.js';
+import { productForType } from '../catalog/service.js';
 import { Garment, Order } from './model.js';
 
 const { ObjectId } = mongoose.Types;
@@ -80,6 +81,9 @@ export async function checkGarmentInputs(branchId, { customerId, pickupDate, gar
   const types = new Set(settings.garmentTypes.map((t) => t.key));
   for (const [i, g] of garments.entries()) {
     if (!types.has(g.type)) issues.push({ path: `${prefix}.${i}.type`, message: 'Unknown garment type' });
+    if (g.catalogItemId && !(await productForType(branchId, g.catalogItemId, g.type))) {
+      issues.push({ path: `${prefix}.${i}.catalogItemId`, message: 'Choose a product for this garment type' });
+    }
     if (g.measurementId) {
       const m = await getMeasurement(branchId, g.measurementId).catch(() => null);
       if (!m || String(m.customerId) !== String(customerId) || m.garmentType !== g.type) {

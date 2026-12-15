@@ -22,6 +22,9 @@ const ID = '000000000000000000000000';
 const MONTH = '2020-01';
 const MONEY = 'money.view';
 
+// Routes a designer may use on purpose (product names for garments; see M13).
+const DESIGNER_LISTS = new Set(['/v1/catalog/products-for-type']);
+
 // [method, path, permission]: every billing, catalog, period-lock and check-records route.
 const ROUTES = [
   ['GET', '/v1/billing/customers/:id/summary', MONEY],
@@ -52,6 +55,8 @@ const ROUTES = [
   ['GET', '/v1/catalog/items', MONEY],
   ['POST', '/v1/catalog/items', 'catalog.manage'],
   ['PATCH', '/v1/catalog/items/:id', 'catalog.manage'],
+  // Designers may read the product names for their garment types (M13); no prices or tax.
+  ['GET', '/v1/catalog/products-for-type', 'orders.write'],
   ['GET', '/v1/period-locks', 'periods.lock'],
   ['POST', '/v1/period-locks/:month/lock', 'periods.lock'],
   ['POST', '/v1/period-locks/:month/unlock', 'periods.lock'],
@@ -89,13 +94,14 @@ test('the permission table covers every billing, catalog, period and check-recor
 test('the admin-only permissions are the ones the plan names', () => {
   const adminOnly = [...new Set(ROUTES.map((r) => r[2]))].filter((p) => !can(['operations'], p)).sort();
   expect(adminOnly).toEqual(['audit.verify', 'billing.cancel', 'catalog.manage', 'periods.lock']);
-  for (const [, , permission] of ROUTES) expect(can(['designer'], permission)).toBe(false);
+  for (const [, path, permission] of ROUTES) if (!DESIGNER_LISTS.has(path)) expect(can(['designer'], permission)).toBe(false);
   expect(ROLE_PERMISSIONS.designer).not.toContain(MONEY);
 });
 
 test('designers are refused every billing route', async () => {
   const { d1 } = await world();
   for (const [method, path] of ROUTES) {
+    if (DESIGNER_LISTS.has(path)) continue;
     const r = await call(d1, method, path);
     expect([r.status, r.body.error?.code], `${method} ${path}`).toEqual([403, 'FORBIDDEN']);
   }

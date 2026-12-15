@@ -19,6 +19,7 @@ import { IMAGE_TYPES, PhotoUploads } from '../../../components/PhotoUploads.jsx'
 import { MeasurementForm } from '../../customers/MeasurementForm.jsx';
 import { useRecordMeasurement } from '../../customers/customersApi.js';
 import { MaterialLinesEditor } from '../../stock/GarmentMaterials.jsx';
+import { ProductField } from '../ProductField.jsx';
 
 const ACCEPT = [...IMAGE_TYPES, 'application/pdf'];
 
@@ -27,6 +28,7 @@ export function newGarment(fields = {}) {
   return {
     uid: crypto.randomUUID(),
     type: 'blouse',
+    catalogItemId: null,
     description: '',
     fabric: '',
     designNotes: '',
@@ -148,10 +150,11 @@ export function GarmentsStep({ draft, update, garmentTypes, latest }) {
                 label="Garment type"
                 data={garmentTypes.map((t) => ({ value: t.key, label: t.label }))}
                 value={g.type}
-                onChange={(e) => setGarment(g.uid, { type: e.currentTarget.value, measurementId: undefined, chosenMeasurement: undefined })}
+                onChange={(e) => setGarment(g.uid, { type: e.currentTarget.value, catalogItemId: null, measurementId: undefined, chosenMeasurement: undefined })}
               />
               <TextInput label="Description" placeholder="e.g. Bridal blouse, boat neck" value={g.description} onChange={(e) => setGarment(g.uid, { description: e.currentTarget.value })} />
             </SimpleGrid>
+            <ProductField type={g.type} value={g.catalogItemId} onChange={(catalogItemId) => setGarment(g.uid, { catalogItemId })} />
             <SimpleGrid cols={{ base: 2, sm: 4 }}>
               <NumberInput
                 label="Price per piece (₹)"

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button, Group, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { formatINR } from '@vs/shared/money.js';
+import { useProductsForType } from '../catalog/catalogApi.js';
 import { lineForItem, switchDiscountMode } from './draftForm.js';
 
 const HALDI_TEXT = 'var(--mantine-color-haldi-8)';
@@ -68,6 +69,9 @@ function itemOptions(items, currentId, itemsById) {
 }
 
 function LineCard({ n, line, check, items, itemsById, canDiscount, onChange, onRemove, onCommit }) {
+  // A garment line bills as one of the products for its garment type (M13).
+  const products = useProductsForType(line.source === 'garment' ? line.garmentType : null).data?.products;
+  const options = line.source === 'garment' && products ? products : items;
   const set = (fields, commit = false) => onChange({ ...line, ...fields }, commit);
   const id = `line-${line.key}`;
   return (
@@ -90,7 +94,7 @@ function LineCard({ n, line, check, items, itemsById, canDiscount, onChange, onR
             searchable
             allowDeselect={false}
             nothingFoundMessage="Nothing on the price list matches"
-            data={itemOptions(items, line.itemId, itemsById)}
+            data={itemOptions(options, line.itemId, itemsById)}
             value={line.itemId}
             onChange={(itemId) => set({ itemId }, true)}
             styles={check.warnings.item ? { input: { borderColor: 'var(--mantine-color-haldi-6)', borderWidth: 2 } } : undefined}

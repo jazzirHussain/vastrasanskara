@@ -4,6 +4,8 @@ import { recordAudit } from '../../core/audit/service.js';
 import { withTransaction } from '../../core/db.js';
 import { businessRule, conflict, forbidden, notFound } from '../../core/errors.js';
 import { readSettings } from '../settings/service.js';
+import { Invoice } from '../billing/model.js';
+import { assertProductForType } from '../catalog/service.js';
 import { Garment, Order } from './model.js';
 import {
   assertStatus,
@@ -18,8 +20,8 @@ import {
 
 const OPEN = ['active', 'on_hold'];
 // Designers (production.update without orders.write) may change only these.
-const DESIGNER_FIELDS = new Set(['designNotes', 'referenceKeys']);
-const AUDITED = ['description', 'fabric', 'designNotes', 'agreedPrice', 'dueDate', 'referenceKeys', 'measurementId'];
+const DESIGNER_FIELDS = new Set(['designNotes', 'referenceKeys', 'catalogItemId']);
+const AUDITED = ['description', 'fabric', 'designNotes', 'agreedPrice', 'dueDate', 'referenceKeys', 'measurementId', 'catalogItemId'];
 
 const auditFields = (g) =>
   Object.fromEntries(AUDITED.map((f) => [f, f === 'measurementId' ? (g[f] ? String(g[f]) : null) : (g[f] ?? null)]));
@@ -68,6 +70,13 @@ export async function updateGarment(branchId, user, garmentId, { version, patch 
       settings,
       'garment',
     );
+    if (patch.catalogItemId !== undefined && (patch.catalogItemId ?? null) !== (garment.catalogItemId ? String(garment.catalogItemId) : null)) {
+      // The product bills the garment; once a bill carries it, the bill is the record.
+      if (patch.catalogItemId) await assertProductForType(branchId, patch.catalogItemId, garment.type, session);
+      if (await Invoice.exists({ garmentIds: garment._id, status: 'issued' }).session(session)) {
+        throw conflict('BILL_ISSUED', 'This garment is already billed, so its product cannot change');
+      }
+    }
     const before = auditFields(garment);
     if (patch.dueDate !== undefined && patch.dueDate !== garment.dueDate) {
       garment.originalDueDate ??= garment.dueDate ?? order.originalPickupDate;
