@@ -74,20 +74,26 @@ test('a patch is checked against the whole item', async () => {
   expect(r.body.error.details).toEqual([expect.objectContaining({ path: 'hsnSac' })]);
 });
 
-test('a garment type bills under one item only', async () => {
+test('several products can share one garment type', async () => {
   const { agent } = await admin();
-  const first = (await agent.post('/v1/catalog/items').send(blouse())).body;
-  const clash = await agent.post('/v1/catalog/items').send(blouse({ name: 'Blouse again' }));
-  expect(clash.status).toBe(422);
-  expect(clash.body.error).toMatchObject({
-    code: 'CATALOG_MAPPING_TAKEN',
-    details: { itemId: first.id, name: 'Blouse stitching' },
-  });
-  await agent.patch(`/v1/catalog/items/${first.id}`).send({ version: 0, active: false });
-  expect((await agent.post('/v1/catalog/items').send(blouse({ name: 'Blouse again' }))).status).toBe(201);
-  // Re-activating the first now clashes with the second.
-  const back = await agent.patch(`/v1/catalog/items/${first.id}`).send({ version: 1, active: true });
-  expect(back.body.error.code).toBe('CATALOG_MAPPING_TAKEN');
+  const plain = (await agent.post('/v1/catalog/items').send(blouse({ name: 'Padded Blouse' }))).body;
+  const corset = await agent.post('/v1/catalog/items').send(blouse({ name: 'Corset Blouse' }));
+  expect(corset.status).toBe(201);
+  const list = await agent.get('/v1/catalog/products-for-type').query({ type: 'blouse' });
+  expect(list.body.products.map((p) => p.name)).toEqual(['Corset Blouse', 'Padded Blouse']);
+  expect(Object.keys(list.body.products[0]).sort()).toEqual(['id', 'name', 'unit']);
+  // Inactive products are not offered.
+  await agent.patch(`/v1/catalog/items/${plain.id}`).send({ version: 0, active: false });
+  const after = await agent.get('/v1/catalog/products-for-type').query({ type: 'blouse' });
+  expect(after.body.products.map((p) => p.name)).toEqual(['Corset Blouse']);
+});
+
+test('the bill falls back to a product only when exactly one is linked to the type', async () => {
+  const { agent, user } = await admin();
+  const one = (await agent.post('/v1/catalog/items').send(blouse({ name: 'Padded Blouse' }))).body;
+  expect((await itemForGarmentType(user.branchId, 'blouse'))?._id.toString()).toBe(one.id);
+  await agent.post('/v1/catalog/items').send(blouse({ name: 'Corset Blouse' }));
+  expect(await itemForGarmentType(user.branchId, 'blouse')).toBeNull();
 });
 
 test('one item per extra charge type', async () => {
