@@ -64,7 +64,7 @@ test('vendors and price-list items are matched by name whatever the case', async
   expect((await CatalogItem.findOne({ name: 'Fall and pico' }).lean()).defaultPrice).toBe(15000);
 });
 
-test('a price-list row with a garment type already mapped is reported, the rest are added', async () => {
+test('several price-list rows can share a garment type; an unknown type is reported', async () => {
   const { admin } = await world();
   const head = ['Name', 'Kind', 'Goods or service', 'HSN or SAC', 'GST rate %', 'Garment types'];
   const run = await check(admin, 'catalog', await xlsx([
@@ -77,9 +77,8 @@ test('a price-list row with a garment type already mapped is reported, the rest 
   expect(run.counts).toMatchObject({ ready: 3, error: 1 });
   expect((await rows(admin, run.id, 'error'))[0].errors[0]).toMatchObject({ column: 'Garment types' });
   const done = await add(admin, run);
-  expect(done.counts).toMatchObject({ added: 2, failed: 1 });
-  const [failed] = await rows(admin, run.id, 'failed');
-  expect(failed).toMatchObject({ rowNo: 3, errors: [{ column: null, message: 'Another item already bills this' }] });
+  // Two products for blouse are both added (M13): a type may have several products.
+  expect(done.counts).toMatchObject({ added: 3, failed: 0 });
 });
 
 test('stock comes in with an opening movement at its cost', async () => {

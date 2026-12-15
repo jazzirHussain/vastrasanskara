@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { catalogItemPatchSchema, catalogItemSchema, ITEM_KINDS } from '@vs/shared/schemas/catalog.js';
-import { actorFrom, requirePermission } from '../../core/auth/middleware.js';
+import { garmentTypeKey } from '@vs/shared/schemas/settings.js';
+import { actorFrom, requireAnyPermission, requirePermission } from '../../core/auth/middleware.js';
 import { validate, versioned } from '../../core/validate.js';
-import { createItem, listItems, updateItem } from './service.js';
+import { createItem, listItems, productsForGarmentType, updateItem } from './service.js';
 
 export function toItemJson(item) {
   return {
@@ -23,6 +24,8 @@ export function toItemJson(item) {
   };
 }
 
+const productsQuery = z.strictObject({ type: garmentTypeKey });
+
 const listQuery = z.strictObject({
   active: z
     .enum(['true', 'false'])
@@ -38,6 +41,16 @@ export function catalogRouter() {
   router.get('/items', requirePermission('money.view'), validate({ query: listQuery }), async (req, res) => {
     res.json({ items: (await listItems(req.user.branchId, req.validatedQuery)).map(toItemJson) });
   });
+
+  // The products a garment of this type can be billed as: names and units only, no prices or tax.
+  router.get(
+    '/products-for-type',
+    requireAnyPermission('orders.write', 'production.update'),
+    validate({ query: productsQuery }),
+    async (req, res) => {
+      res.json({ products: await productsForGarmentType(req.user.branchId, req.validatedQuery.type) });
+    },
+  );
 
   router.post('/items', requirePermission('catalog.manage'), validate({ body: catalogItemSchema }), async (req, res) => {
     res.status(201).json(toItemJson(await createItem(req.user.branchId, req.body, actorFrom(req))));

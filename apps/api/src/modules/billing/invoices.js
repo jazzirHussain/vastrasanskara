@@ -9,7 +9,8 @@ import { withTransaction } from '../../core/db.js';
 import { emit, withdrawPending } from '../../core/notify/emit.js';
 import { businessRule, conflict, forbidden, notFound, validationError } from '../../core/errors.js';
 import { getBranch } from '../branches/service.js';
-import { getItemsByIds, itemForCharge, itemForGarmentType } from '../catalog/service.js';
+import { getItemsByIds, itemForCharge, itemForGarmentType, productForType } from '../catalog/service.js';
+import { Garment } from '../orders/model.js';
 import { getCustomer } from '../customers/service.js';
 import { getOrderForBilling } from '../orders/service.js';
 import { assertPeriodOpen, isPeriodLocked } from '../periods/service.js';
@@ -308,6 +309,18 @@ export async function updateDraft(branchId, id, { version, patch }, user, actor)
       .map((l, i) => ({ l, i }))
       .filter(({ l }) => l.itemId && !items.get(String(l.itemId))?.active)
       .map(({ i }) => ({ path: `lines.${i}.itemId`, message: 'Choose an item from the price list' }));
+    // A garment line bills as a product for that garment's type (M13).
+    const garmentLines = patch.lines.map((l, i) => ({ l, i })).filter(({ l }) => l.garmentId && l.itemId);
+    if (garmentLines.length) {
+      const garments = await Garment.find({ branchId, _id: { $in: garmentLines.map(({ l }) => l.garmentId) } }, { type: 1 }).session(session).lean();
+      const typeOf = new Map(garments.map((g) => [String(g._id), g.type]));
+      for (const { l, i } of garmentLines) {
+        const type = typeOf.get(String(l.garmentId));
+        if (type && !(await productForType(branchId, l.itemId, type, session))) {
+          issues.push({ path: `lines.${i}.itemId`, message: 'Choose a product for this garment type' });
+        }
+      }
+    }
     if (issues.length) throw validationError(issues);
     await checkLinks(branchId, invoice, patch.lines, session);
 
@@ -685,13 +698,22 @@ export async function getInvoice(branchId, id, session) {
 
 // --- Reading -----------------------------------------------------------------------------------
 
-function lineView(line, item, calc) {
+/** garment id → garment type, for the garment lines of a draft (the bill picks products by type). */
+async function garmentTypeMap(branchId, lines, session) {
+  const ids = lines.map((l) => l.garmentId).filter(Boolean);
+  if (!ids.length) return new Map();
+  const garments = await Garment.find({ branchId, _id: { $in: ids } }, { type: 1 }).session(session ?? null).lean();
+  return new Map(garments.map((g) => [String(g._id), g.type]));
+}
+
+function lineView(line, item, calc, garmentType = null) {
   return {
     key: line.key,
     source: line.source,
     itemId: line.itemId ? String(line.itemId) : null,
     item: item ? { name: item.name, hsnSac: item.hsnSac, supplyType: item.supplyType, unit: item.unit } : null,
     garmentId: line.garmentId ? String(line.garmentId) : null,
+    garmentType,
     stageEventId: line.stageEventId ? String(line.stageEventId) : null,
     description: line.description,
     quantity: line.quantity,
@@ -750,11 +772,12 @@ async function draftView(branchId, invoice, session) {
   if (!branch.gstin) warnings.push({ code: 'BRANCH_GSTIN_MISSING', lineKey: null });
 
   const calcByKey = new Map((calc?.lines ?? []).map((c) => [c.key, c]));
+  const garmentTypes = await garmentTypeMap(branchId, lines, session);
   return {
     invoice,
     customer: { id: String(customer._id), name: customer.name, gstin: customer.gstin ?? null, stateCode: customer.stateCode },
     order,
-    lines: lines.map((l) => lineView(l, items.get(String(l.itemId)), calcByKey.get(l.key))),
+    lines: lines.map((l) => lineView(l, items.get(String(l.itemId)), calcByKey.get(l.key), garmentTypes.get(String(l.garmentId)) ?? null)),
     invoiceDiscount: invoice.draft?.invoiceDiscount
       ? { amount: invoice.draft.invoiceDiscount, reason: invoice.draft.invoiceDiscountReason ?? '' }
       : null,

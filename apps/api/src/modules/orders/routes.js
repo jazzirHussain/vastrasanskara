@@ -100,6 +100,7 @@ export function toGarmentJson(g, user) {
     stagePlan: planJson(g.stagePlan),
     referenceKeys: [...g.referenceKeys],
     measurementId: g.measurementId ? String(g.measurementId) : null,
+    catalogItemId: g.catalogItemId ? String(g.catalogItemId) : null,
     ...withMoney(user, { agreedPrice: g.agreedPrice }),
     version: g.__v,
   };
