@@ -53,6 +53,14 @@ body {
   flex-direction: column;
   padding: 20px 12px 16px;
   z-index: 100;
+  /* On short or low-resolution screens the column scrolls instead of cutting items off. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.vs-sidebar > * {
+  flex-shrink: 0;
 }
 
 .vs-brand {
