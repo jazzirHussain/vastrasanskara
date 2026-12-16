@@ -56,7 +56,7 @@ function DeleteDraft({ invoice }) {
       </Button>
       <Modal opened={open} onClose={() => setOpen(false)} title="Delete this quotation?" centered>
         <Stack>
-          <Text size="sm">Nothing has been billed yet. The garments stay on the order and can be billed later.</Text>
+          <Text size="sm">{invoice.order ? 'Nothing has been billed yet. The garments stay on the order and can be billed later.' : 'Nothing has been billed yet.'}</Text>
           {remove.error && <Alert color="red">{billErrorMessage(remove.error)}</Alert>}
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setOpen(false)}>

@@ -37,6 +37,18 @@ export function useCreateBillFromOrder() {
   });
 }
 
+/** Opens an empty draft bill for a customer with no order (a walk-in or ready-made sale). */
+export function useCreateBlankBill(customerId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiFetch('/v1/billing/invoices', { method: 'POST', body: { customerId } }).then((r) => r.invoice),
+    onSuccess: (invoice) => {
+      queryClient.setQueryData(invoiceKey(invoice.id), invoice);
+      return queryClient.invalidateQueries({ queryKey: BILLING_KEY });
+    },
+  });
+}
+
 /** Saves a draft: `{ version, lines, invoiceDiscount, notes }`. The saved bill replaces the cached one. */
 export function useSaveDraft(id) {
   const queryClient = useQueryClient();
