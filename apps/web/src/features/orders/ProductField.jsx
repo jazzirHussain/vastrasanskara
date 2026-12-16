@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Select, Text } from '@mantine/core';
 import { useProductsForType } from '../catalog/catalogApi.js';
 
@@ -11,9 +11,14 @@ export function ProductField({ type, value, onChange, error }) {
   const products = data?.products ?? [];
   const single = products.length === 1 ? products[0].id : null;
 
+  // Pre-select the only product when the type's product list changes and nothing is chosen yet.
+  // The latest value and callback are read from a ref, so re-renders cannot re-run this effect.
+  const latest = useRef({ value, onChange });
+  latest.current = { value, onChange };
   useEffect(() => {
-    if (single && !value) onChange(single);
-  }, [single, value, onChange]);
+    const now = latest.current;
+    if (single && !now.value) now.onChange(single);
+  }, [single]);
 
   if (isPending) return null;
   if (!products.length) {

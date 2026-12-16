@@ -40,18 +40,19 @@ test('admin sees and retries failed entries', async () => {
   expect((await ops.get('/v1/admin/outbox')).status).toBe(403);
 });
 
-test('unread filter, mark read and read-all', async () => {
+test('unread by default, read on request, mark read and read-all', async () => {
   const { agent, user } = await loginAs(app, { roles: ['operations'] });
   const [a] = await Notification.create([
     { branchId: user.branchId, userId: user._id, event: 'e', message: '1' },
     { branchId: user.branchId, userId: user._id, event: 'e', message: '2' },
     { branchId: user.branchId, userId: user._id, event: 'e', message: '3', read: true },
   ]);
-  expect((await agent.get('/v1/notifications').query({ unread: 'true' })).body.items).toHaveLength(2);
+  expect((await agent.get('/v1/notifications')).body.items).toHaveLength(2);
   expect((await agent.post(`/v1/notifications/${a._id}/read`)).status).toBe(204);
   expect((await agent.get('/v1/notifications')).body).toMatchObject({ unreadCount: 1 });
   expect((await agent.post('/v1/notifications/read-all')).status).toBe(204);
-  const all = await agent.get('/v1/notifications');
+  expect((await agent.get('/v1/notifications')).body.items).toHaveLength(0);
+  const all = await agent.get('/v1/notifications').query({ status: 'read' });
   expect(all.body.unreadCount).toBe(0);
   expect(all.body.items[0]).toEqual({ id: expect.any(String), event: 'e', message: expect.any(String), link: null, read: true, createdAt: expect.any(String) });
   expect((await agent.post('/v1/notifications/not-an-id/read')).status).toBe(404);
@@ -82,4 +83,19 @@ test('admin outbox is limited to the admin branch; only failed entries can be re
   expect((await agent.get('/v1/admin/outbox').query({ status: 'failed' })).body.items).toHaveLength(0);
   expect((await agent.post(`/v1/admin/outbox/${elsewhere._id}/retry`)).status).toBe(404);
   expect((await agent.post(`/v1/admin/outbox/${sent._id}/retry`)).status).toBe(409);
+});
+
+test('notifications load a page at a time, newest first, by status', async () => {
+  const { agent, user } = await loginAs(app, { roles: ['operations'] });
+  await Notification.create(Array.from({ length: 20 }, (_, i) => ({ branchId: user.branchId, userId: user._id, event: 'e', message: `m${i}` })));
+  await Notification.create({ branchId: user.branchId, userId: user._id, event: 'e', message: 'old', read: true });
+  const first = await agent.get('/v1/notifications').query({ limit: 15 });
+  expect(first.body.items).toHaveLength(15);
+  expect(first.body.nextCursor).toEqual(expect.any(String));
+  expect(first.body.unreadCount).toBe(20);
+  const second = await agent.get('/v1/notifications').query({ limit: 15, cursor: first.body.nextCursor });
+  expect(second.body.items).toHaveLength(5);
+  expect(second.body.nextCursor).toBeNull();
+  const read = await agent.get('/v1/notifications').query({ status: 'read' });
+  expect(read.body.items.map((n) => n.message)).toEqual(['old']);
 });

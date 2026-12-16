@@ -46,13 +46,15 @@ export function notificationsRouter() {
   const router = Router();
   router.use(requireAuth);
 
-  const listQuery = z.strictObject({ unread: z.enum(['true', 'false']).optional() });
+  const listQuery = z.strictObject({
+    status: z.enum(['unread', 'read']).default('unread'),
+    limit: z.coerce.number().int().min(1).max(50).default(15),
+    cursor: z.string().max(500).optional(),
+  });
 
   router.get('/', validate({ query: listQuery }), async (req, res) => {
-    const { items, unreadCount } = await listNotifications(req.user.id, {
-      unreadOnly: req.validatedQuery.unread === 'true',
-    });
-    res.json({ items: items.map(toNotificationJson), unreadCount });
+    const { items, nextCursor, unreadCount } = await listNotifications(req.user.id, req.validatedQuery);
+    res.json({ items: items.map(toNotificationJson), nextCursor, unreadCount });
   });
 
   router.post('/read-all', async (req, res) => {

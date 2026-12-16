@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Drawer, Group, Loader, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { useAuth } from '../../auth/AuthContext.js';
 import { EmptyState } from '../../components/EmptyState.jsx';
@@ -11,6 +11,7 @@ import { MeasurementForm } from './MeasurementForm.jsx';
 import { MeasurementHistory } from './MeasurementHistory.jsx';
 import { useCustomer, useMeasurements, useRecordMeasurement, useUpdateCustomer } from './customersApi.js';
 import { CustomerMoney } from '../billing/CustomerMoney.jsx';
+import { useCreateBlankBill } from '../billing/billingApi.js';
 import { CustomerOrders } from './CustomerOrders.jsx';
 import { PartyAppointments } from '../appointments/PartyAppointments.jsx';
 
@@ -36,6 +37,8 @@ function consentText(c) {
 export function CustomerPage() {
   const { id } = useParams();
   const { can } = useAuth();
+  const navigate = useNavigate();
+  const newBill = useCreateBlankBill(id);
   const customer = useCustomer(id);
   const measurements = useMeasurements(id);
   const settings = useSettings();
@@ -62,6 +65,15 @@ export function CustomerPage() {
               </Button>
             )}
             {can('measurements.write') && <Button onClick={() => setMeasuring(true)}>Take measurements</Button>}
+            {can('billing.draft') && (
+              <Button
+                variant="default"
+                loading={newBill.isPending}
+                onClick={() => newBill.mutate(undefined, { onSuccess: (invoice) => navigate(`/bills/${invoice.id}`) })}
+              >
+                New bill
+              </Button>
+            )}
           </Group>
         }
       >

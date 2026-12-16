@@ -170,9 +170,10 @@ export function NewOrderPage() {
     }
   }, [draft]);
 
+  // Takes a patch or a function of the latest draft, so callers never write over a newer change.
   const update = (changes) => {
     create.reset();
-    setDraft((d) => ({ ...d, ...changes }));
+    setDraft((d) => ({ ...d, ...(typeof changes === 'function' ? changes(d) : changes) }));
   };
   const go = (step) => {
     update({ step });

@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { clock } from '../../clock.js';
 import { conflict, notFound } from '../errors.js';
 import { Notification, Outbox } from './models.js';
+import { paginate } from '../pagination.js';
 
 const findableId = (id) => {
   if (!mongoose.isValidObjectId(id)) throw notFound();
@@ -10,14 +11,17 @@ const findableId = (id) => {
 
 // ---- In-app notifications (the bell) ----
 
-/** The user's newest 50 notifications (optionally unread only) and their unread count. */
-export async function listNotifications(userId, { unreadOnly = false } = {}) {
-  const filter = { userId, ...(unreadOnly && { read: false }) };
-  const [items, unreadCount] = await Promise.all([
-    Notification.find(filter).sort({ createdAt: -1, _id: -1 }).limit(50).lean(),
+/**
+ * One page of the user's notifications, newest first: `status` 'unread' (default) or 'read'.
+ * `unreadCount` is always the total unread, whichever status is asked for.
+ */
+export async function listNotifications(userId, { status = 'unread', limit = 15, cursor } = {}) {
+  const read = status === 'read';
+  const [page, unreadCount] = await Promise.all([
+    paginate(Notification, { userId, read }, { sort: ['createdAt', -1], limit, cursor }),
     Notification.countDocuments({ userId, read: false }),
   ]);
-  return { items, unreadCount };
+  return { items: page.items, nextCursor: page.nextCursor, unreadCount };
 }
 
 export async function markNotificationRead(userId, notificationId) {
