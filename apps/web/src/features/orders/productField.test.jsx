@@ -33,6 +33,25 @@ test('the garment editor saves the product chosen for the garment type', async (
   await expect.poll(() => sent).toEqual({ version: 0, catalogItemId: 'p2' });
 });
 
+test('a new order keeps its single product when the garment type is picked again', async () => {
+  asOperations();
+  sessionStorage.setItem('vs-new-order', JSON.stringify({
+    step: 1,
+    customer: { id: 'c1', name: 'Asha' },
+    designerId: null,
+    priority: 'normal',
+    pickupDate: '',
+    occasionDate: '',
+    notes: '',
+    garments: [{ uid: 'u1', type: 'blouse', catalogItemId: null, description: '', fabric: '', designNotes: '', price: '', quantity: 1, dueDate: '', referenceKeys: [], materials: [] }],
+  }));
+  server.use(http.get('/v1/catalog/products-for-type', () => HttpResponse.json({ products: [PRODUCTS[0]] })));
+  renderApp('/orders/new');
+  await userEvent.selectOptions(await screen.findByLabelText('Garment type'), 'blouse');
+  expect(await screen.findByLabelText('Description')).toBeInTheDocument();
+  expect(screen.getByPlaceholderText('Choose the product')).toHaveValue('Padded Blouse');
+});
+
 test('the order sends each garment\'s product, or null when none is chosen', () => {
   const draft = {
     customer: { id: 'c1' },

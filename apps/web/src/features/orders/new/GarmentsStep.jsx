@@ -133,7 +133,7 @@ export const canAddGarment = (garments) => garments.length < MAX_GARMENT_LINES;
 /** Step 2: what is being made. A quantity above 1 is a batch of identical garments. */
 export function GarmentsStep({ draft, update, garmentTypes, latest }) {
   const setGarment = (uid, changes) =>
-    update({ garments: draft.garments.map((g) => (g.uid === uid ? { ...g, ...changes } : g)) });
+    update((d) => ({ garments: d.garments.map((g) => (g.uid === uid ? { ...g, ...changes } : g)) }));
   const remove = (uid) => update({ garments: draft.garments.filter((g) => g.uid !== uid) });
 
   return (
@@ -150,7 +150,11 @@ export function GarmentsStep({ draft, update, garmentTypes, latest }) {
                 label="Garment type"
                 data={garmentTypes.map((t) => ({ value: t.key, label: t.label }))}
                 value={g.type}
-                onChange={(e) => setGarment(g.uid, { type: e.currentTarget.value, catalogItemId: null, measurementId: undefined, chosenMeasurement: undefined })}
+                onChange={(e) => {
+                  const type = e.currentTarget.value;
+                  // Picking the same type again keeps the product and measurement already chosen.
+                  setGarment(g.uid, type === g.type ? { type } : { type, catalogItemId: null, measurementId: undefined, chosenMeasurement: undefined });
+                }}
               />
               <TextInput label="Description" placeholder="e.g. Bridal blouse, boat neck" value={g.description} onChange={(e) => setGarment(g.uid, { description: e.currentTarget.value })} />
             </SimpleGrid>
