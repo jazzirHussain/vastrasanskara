@@ -5,7 +5,7 @@ import { businessRule, notFound, validationError } from '../../core/errors.js';
 import { parseOrThrow } from '../../core/validate.js';
 import { Branch } from './model.js';
 
-export const BRANCH_FIELDS = ['name', 'legalName', 'gstin', 'stateCode', 'address', 'phone', 'email', 'logoKey', 'pan', 'bank', 'invoiceTerms', 'signatureKey', 'prefixes'];
+export const BRANCH_FIELDS = ['name', 'legalName', 'gstin', 'stateCode', 'address', 'phone', 'email', 'website', 'logoKey', 'pan', 'bank', 'invoiceTerms', 'signatureKey', 'prefixes'];
 
 function pick(branch) {
   const plain = typeof branch.toObject === 'function' ? branch.toObject() : branch;

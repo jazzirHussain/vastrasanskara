@@ -81,6 +81,7 @@ export function BusinessTab({ draft, setDraft }) {
       gstin: blankToNull(branch.gstin ?? ''),
       phone: blankToNull(branch.phone ?? ''),
       email: blankToNull(branch.email ?? ''),
+      website: blankToNull(branch.website ?? ''),
       pan: blankToNull(branch.pan ?? ''),
       signatureKey: branch.signatureKey ?? null,
     });
@@ -111,6 +112,7 @@ export function BusinessTab({ draft, setDraft }) {
         />
         <TextInput label="Phone" value={draft.phone ?? ''} onChange={set('phone')} error={errors.phone} />
         <TextInput label="Email" value={draft.email ?? ''} onChange={set('email')} error={errors.email} />
+        <TextInput label="Website" placeholder="www.example.com" value={draft.website ?? ''} onChange={set('website')} error={errors.website} />
       </SimpleGrid>
 
       <Title order={4}>Address</Title>

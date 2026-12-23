@@ -4,6 +4,13 @@ import { email, gstin, ifsc, pan, phone, stateCode } from './common.js';
 const prefix = z.string().trim().min(1).max(10);
 const docPrefix = z.string().trim().regex(/^[A-Z0-9-]{1,6}$/, 'Use up to 6 capital letters, digits or -');
 
+// A web address as the business writes it, e.g. www.example.com or https://example.com.
+const website = z
+  .string()
+  .trim()
+  .max(200)
+  .regex(/^(https?:\/\/)?[^\s/]+\.[^\s/]+(\/\S*)?$/, 'Enter a web address, e.g. www.example.com');
+
 const quotationPrefix = z.string().trim().regex(/^[A-Z0-9/-]{1,6}$/, 'Use up to 6 capital letters, digits, / or -');
 
 /** PUT /v1/branch body. stateCode/GSTIN consistency is checked on the merged branch. */
@@ -21,6 +28,7 @@ export const branchPatchSchema = z
     }),
     phone: phone.nullable(),
     email: email.nullable(),
+    website: website.nullable(),
     logoKey: z.string().max(300).nullable(),
     pan: pan.nullable(),
     bank: z.strictObject({

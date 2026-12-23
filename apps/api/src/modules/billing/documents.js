@@ -84,6 +84,7 @@ export function sellerSnapshot(branch) {
     address: addressOf(branch.address),
     phone: branch.phone ?? null,
     email: branch.email ?? null,
+    website: branch.website ?? null,
     logoKey: branch.logoKey ?? null,
     pan: branch.pan ?? null,
     bank: {

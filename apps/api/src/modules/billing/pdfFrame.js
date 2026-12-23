@@ -92,13 +92,13 @@ const sellerAddress = (s) => {
   return present(a.line1, a.line2, a.city, s.stateName, a.pincode).join(', ');
 };
 
-/** Logo panel, the business name in navy serif, PAN/GSTIN, phone · email, address and the document title. */
+/** Logo panel, the business name in navy serif, PAN/GSTIN, phone · email · website, address and the document title. */
 export function header(snapshot, { logo, title } = {}) {
   const s = snapshot?.seller ?? {};
   const ids = [];
   if (str(s.pan)) ids.push({ text: 'Pan No  ', bold: true }, { text: str(s.pan) });
   if (str(s.gstin)) ids.push({ text: `${ids.length ? '      ' : ''}GSTIN  `, bold: true }, { text: str(s.gstin) });
-  const contact = present(s.phone, s.email).join('   ·   ');
+  const contact = present(s.phone, s.email, s.website).join('   ·   ');
   const address = sellerAddress(s);
   return {
     columns: [

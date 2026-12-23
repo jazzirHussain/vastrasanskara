@@ -17,6 +17,7 @@ const branchSchema = new mongoose.Schema({
   },
   phone: { type: String, default: null },
   email: { type: String, default: null, lowercase: true, trim: true },
+  website: { type: String, default: null, trim: true },
   logoKey: { type: String, default: null },
   pan: { type: String, default: null },
   bank: {
