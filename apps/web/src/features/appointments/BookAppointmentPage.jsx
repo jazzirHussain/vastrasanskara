@@ -13,7 +13,7 @@ import { apiFetch } from '../../lib/api.js';
 import { useDesigners } from '../orders/ordersApi.js';
 import { useSettings } from '../settings/settingsApi.js';
 import { useAppointments, useBookAppointment, useDay } from './appointmentsApi.js';
-import { bookingBody, bookingDefaults, dayChoices, timeChoices } from './bookingForm.js';
+import { bookingBody, bookingDefaults, dayChoices, hasClient, timeChoices } from './bookingForm.js';
 import { PartyPicker } from './PartyPicker.jsx';
 import { TimeChips } from './TimeChips.jsx';
 
@@ -74,7 +74,7 @@ function BookingForm({ settings, designers }) {
     settings,
     now: new Date(),
   });
-  const ready = Boolean(party && form.designerId && form.date && form.time && form.minutes);
+  const ready = Boolean(hasClient(form) && form.designerId && form.date && form.time && form.minutes);
   const when = form.time ? appointmentWhen(atIstTime(form.date, form.time)) : null;
 
   const saving = useRef(false);
@@ -101,7 +101,13 @@ function BookingForm({ settings, designers }) {
   return (
     <Stack gap="lg" pb="xl">
       <PageHeader title="Book appointment" />
-      <PartyPicker customerId={form.customerId} enquiryId={form.enquiryId} onChange={(p) => edit({ ...p, garmentIds: [], orderId: null })} />
+      <PartyPicker
+        customerId={form.customerId}
+        enquiryId={form.enquiryId}
+        search={form.clientName}
+        onSearch={(clientName) => edit({ clientName })}
+        onChange={(p) => edit({ ...p, clientName: '', garmentIds: [], orderId: null })}
+      />
 
       <div role="group" aria-label="What for">
         <Text size="md" fw={500} mb={6}>

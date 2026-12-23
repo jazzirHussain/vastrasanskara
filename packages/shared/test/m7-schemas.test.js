@@ -87,8 +87,12 @@ test('an appointment is for a customer or an enquiry, not both', () => {
   expect(appointmentSchema.safeParse({ ...appt, customerId: null, enquiryId: id(3) }).success).toBe(true);
   const both = appointmentSchema.safeParse({ ...appt, enquiryId: id(3) });
   expect(both.success).toBe(false);
-  expect(both.error.issues[0]).toMatchObject({ path: ['customerId'], message: 'Choose who the appointment is for' });
+  expect(both.error.issues[0]).toMatchObject({ path: ['customerId'], message: 'Choose one: a customer or an enquiry' });
   expect(fails(appointmentSchema, { ...appt, customerId: null })).toBe(true);
+  // Nobody on file: the typed name is the client.
+  expect(appointmentSchema.parse({ ...appt, customerId: null, clientName: '  Ravi Kumar ' })).toMatchObject({ clientName: 'Ravi Kumar' });
+  expect(fails(appointmentSchema, { ...appt, customerId: null, clientName: '   ' })).toBe(true);
+  expect(fails(appointmentSchema, { ...appt, clientName: 'Ravi' })).toBe(true);
 });
 
 test('garments go only on fittings', () => {

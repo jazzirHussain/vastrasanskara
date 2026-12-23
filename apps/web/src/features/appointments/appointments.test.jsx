@@ -25,6 +25,20 @@ const meeraDay = (appointments = [], date = T) =>
     { id: 'des2', name: 'Nila', appointments: [] },
   ]);
 
+test('with nobody chosen, the typed name is booked as the client', async () => {
+  asFrontDesk();
+  designersAre();
+  enquiriesAre();
+  const seen = appointmentsAre({ day: () => meeraDay([]) });
+  renderApp(`/appointments/new?designerId=des1&date=${T}`);
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Who' }), 'Ravi Kumar');
+  await userEvent.click(await screen.findByRole('radio', { name: '11:00 am' }));
+  const when = appointmentWhen(atIstTime(T, '11:00'));
+  await userEvent.click(screen.getByRole('button', { name: `Book for ${when}` }));
+  await waitFor(() => expect(seen.posts).toHaveLength(1));
+  expect(seen.posts[0].body).toMatchObject({ customerId: null, enquiryId: null, clientName: 'Ravi Kumar', time: '11:00' });
+});
+
 test('books a consultation for an enquiry with one key', async () => {
   asFrontDesk();
   designersAre();
@@ -47,6 +61,7 @@ test('books a consultation for an enquiry with one key', async () => {
     designerId: 'des1',
     customerId: null,
     enquiryId: 'e1',
+    clientName: null,
     date: T,
     time: '11:00',
     minutes: 60,

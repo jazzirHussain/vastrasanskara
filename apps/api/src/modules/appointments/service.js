@@ -89,7 +89,9 @@ async function lockDays(branchId, days, session) {
   for (const [, d] of unique) await lockDesignerDay(branchId, d.designerId, d.date, session);
 }
 
+// The customer or open enquiry the appointment is for; with neither, the free-text name stands alone.
 async function partyOf(branchId, { customerId, enquiryId }, session) {
+  if (!customerId && !enquiryId) return {};
   try {
     if (customerId) return { customer: await getCustomer(branchId, customerId, session) };
     const enquiry = await getEnquiry(branchId, enquiryId, session);
@@ -124,6 +126,7 @@ export async function bookAppointment(branchId, input, actor) {
           designerId: input.designerId,
           customerId: input.customerId,
           enquiryId: input.enquiryId,
+          clientName: input.customerId || input.enquiryId ? null : input.clientName,
           date: input.date,
           start,
           end,

@@ -83,13 +83,17 @@ function endsByMidnight({ date, time: start, minutes: length }) {
   }
 }
 
-/** POST /v1/appointments. `minutes` left out = the type's default length from settings. */
+/**
+ * POST /v1/appointments. `minutes` left out = the type's default length from settings. Who it is for:
+ * a customer, or an open enquiry, or else `clientName` (free text, for someone not on file).
+ */
 export const appointmentSchema = z
   .strictObject({
     type: z.enum(APPOINTMENT_TYPES),
     designerId: objectId,
     customerId: objectId.nullable().default(null),
     enquiryId: objectId.nullable().default(null),
+    clientName: z.string().trim().min(1).max(100).nullable().default(null),
     date: ymd,
     time,
     minutes: minutes.optional(),
@@ -97,8 +101,14 @@ export const appointmentSchema = z
     note: z.string().trim().max(300).default(''),
   })
   .superRefine((value, ctx) => {
-    if (Boolean(value.customerId) === Boolean(value.enquiryId)) {
+    if (value.customerId && value.enquiryId) {
+      ctx.addIssue({ code: 'custom', path: ['customerId'], message: 'Choose one: a customer or an enquiry' });
+    }
+    if (!value.customerId && !value.enquiryId && !value.clientName) {
       ctx.addIssue({ code: 'custom', path: ['customerId'], message: 'Choose who the appointment is for' });
+    }
+    if (value.clientName && (value.customerId || value.enquiryId)) {
+      ctx.addIssue({ code: 'custom', path: ['clientName'], message: 'Give a name only when no customer or enquiry is chosen' });
     }
     if (value.garmentIds.length > 0 && value.type !== 'fitting') {
       ctx.addIssue({ code: 'custom', path: ['garmentIds'], message: 'Garments can be named on fittings only' });

@@ -27,6 +27,7 @@ export function toAppointmentJson(a, { names, customers, enquiries, garments, sh
     status: a.status,
     designer: named(a.designerId, names),
     customer: clientId ? { id: String(clientId), name: customer?.name ?? null, phone: customer?.phone ?? null } : null,
+    clientName: a.clientName ?? null,
     enquiry: a.enquiryId
       ? {
           id: String(a.enquiryId),
