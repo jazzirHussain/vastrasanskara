@@ -39,8 +39,20 @@ export const alterationItem = item({ id: 'i2', name: 'Alteration', kind: 'extra_
 export const fallItem = item({ id: 'i3', name: 'Fall and pico', defaultPrice: 25000, gstSlabs: [{ upToUnitPrice: null, rateBp: 500 }] });
 export const catalogItems = [blouseItem, alterationItem, fallItem];
 
+// The price list as the server answers it: the search picks by name or HSN/SAC, one item by id.
 export function catalog(items = catalogItems) {
   server.use(http.get('/v1/catalog/items', () => HttpResponse.json({ items })));
+  server.use(
+    http.get('/v1/catalog/items/page', ({ request }) => {
+      const q = (new URL(request.url).searchParams.get('q') ?? '').toLowerCase();
+      const found = items.filter((i) => !q || i.name.toLowerCase().includes(q) || i.hsnSac.includes(q));
+      return HttpResponse.json({ items: found.slice(0, 25), nextCursor: null });
+    }),
+    http.get('/v1/catalog/items/:id', ({ params }) => {
+      const found = items.find((i) => i.id === params.id);
+      return found ? HttpResponse.json(found) : new HttpResponse(null, { status: 404 });
+    }),
+  );
 }
 
 const byId = new Map(catalogItems.map((i) => [i.id, i]));

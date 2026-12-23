@@ -36,6 +36,18 @@ Last updated: 2026-12-04 (Stages 0, 1, 2, 3, 6 done; 4 done except nginx has no 
 | 8 | GitHub OIDC deploy role + `production` environment, first deploy, bootstrap owner (§9, §10) | ⏳ First API deploy LIVE 2026-12-02 (commit 7511e1b): `https://api.vastrasanskara.com/v1/health` → db ok, worker ok. Web build uploaded to S3. Bootstrap owner done 2026-12-02 (branch `6b0fa8134701a1b850fb7079`). Still to do: CloudFront ID variable (Stage 7), browser login check at `app.` (after Stage 7) |
 | 9 | Monitoring (§8): **skipped by the user 2026-12-02**. Not created: EC2 status-check alarm with auto-recovery, Route 53 health check, EBS snapshots (DLM), job-failure metric filter, CloudWatch agent, external uptime pinger. Reason: auto-recovery would not keep the server reachable, because the public IP changes and must be updated by hand. Job failures are covered by the app's owner alerts (email + in-app, `system.job_failed`). Outages are reported by the client directly | ⏭️ Skipped |
 
+## Go-live status — checked 2026-12-14 (read-only)
+
+Checked against `docs/ops/go-live.md`, Part 1 (operator). Nothing was changed.
+
+- **Verified working:** API health `{"db":"ok","worker":"ok"}`; `app.` serves the current web build (same files as the S3 bucket); `vs-api` and `vs-worker` online under pm2 for 10 days; `nginx -t` passes; certbot renew timer scheduled; SES production access on; 13 SSM parameters present; files bucket Object Lock on, CORS includes `x-amz-checksum-sha256`, both lifecycle rules on the branch prefixes plus the noncurrent-version rule; backups bucket Object Lock COMPLIANCE 35 days; backups running (00:00, 06:00, 12:00 UTC on 2026-12-14).
+- **Restore drill: NOT done.** The server role can write backups but not read them, by design (`infrastructure.md` §5). Running the drill on the server fails with `s3:ListBucket` denied. The drill must run from an operator machine that can read the bucket and reach Atlas. A local attempt with MongoDB 5.0 restored all documents but could not create a partial index that 5.0 does not support. A MongoDB 7.0+ local server is needed for a valid test.
+- **Atlas tier and audit role:** M0 per the plan. Confirm the custom audit role result on the go-live checklist (`atlas-role.js`).
+- **Elastic IP:** `go-live.md` says Elastic IP; the decision in this log is no Elastic IP. The checklist should follow the decision.
+- **Monitoring (Part 1, Monitoring and recovery):** skipped by the user on 2026-12-02 (Stage 9).
+- **Security:** `notes.txt` in the repo folder holds the production AWS admin access key in plaintext, not git-ignored. Open until the user decides on moving and rotating it.
+- **Part 2 and 3 (owner, accountant, staff):** not started. Done in the app by the people concerned; not verifiable from the repo.
+
 ## Done so far
 
 ### Stage 0 — 2026-12-02

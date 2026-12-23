@@ -82,15 +82,17 @@ async function proposeLines(branchId, order, allGarments, session) {
   const byId = new Map(allGarments.map((g) => [String(g._id), g]));
   const lines = [];
 
+  // A garment's line is named by its price-list product; the garment type only when none is linked.
+  const chosen = await getItemsByIds(branchId, garments.map((g) => g.catalogItemId).filter(Boolean), session);
   for (const g of garments) {
-    const item = g.catalogItemId ? null : await itemForGarmentType(branchId, g.type, session);
+    const item = g.catalogItemId ? (chosen.get(String(g.catalogItemId)) ?? null) : await itemForGarmentType(branchId, g.type, session);
     lines.push(
       newLine({
         key: `g-${g._id}`,
         source: 'garment',
         garmentId: g._id,
         itemId: g.catalogItemId ?? item?._id ?? null,
-        description: `${label(g.type)} — ${g.description} (${g.garmentNo})`,
+        description: `${item?.name ?? label(g.type)} — ${g.description} (${g.garmentNo})`,
         rate: g.agreedPrice,
       }),
     );
@@ -217,7 +219,7 @@ export async function createBlankDraft(branchId, customerId, actor) {
 // --- Maths -------------------------------------------------------------------------------------
 
 /** computeInvoice with its errors as the 422 staff see. Lines without an item compute at 0 % (for the checks only). */
-function compute({ lines, items, invoiceDiscount, interState }) {
+function compute({ lines, items, invoiceDiscount, interState, gstExcluded = false }) {
   try {
     return computeInvoice({
       lines: lines.map((l) => {
@@ -233,6 +235,7 @@ function compute({ lines, items, invoiceDiscount, interState }) {
       }),
       invoiceDiscount,
       interState,
+      gstExcluded,
     });
   } catch (err) {
     if (err instanceof GstError) throw businessRule(err.code, err.message);
@@ -327,7 +330,13 @@ export async function updateDraft(branchId, id, { version, patch }, user, actor)
     if (patch.lines.length) {
       const customer = await getCustomer(branchId, invoice.customerId);
       const { supply } = await supplyFor(branchId, customer);
-      compute({ lines: patch.lines, items, invoiceDiscount: patch.invoiceDiscount?.amount ?? 0, interState: supply.interState });
+      compute({
+        lines: patch.lines,
+        items,
+        invoiceDiscount: patch.invoiceDiscount?.amount ?? 0,
+        interState: supply.interState,
+        gstExcluded: patch.excludeGst,
+      });
     }
 
     const oid = (v) => (v ? new mongoose.Types.ObjectId(v) : null);
@@ -336,6 +345,7 @@ export async function updateDraft(branchId, id, { version, patch }, user, actor)
     invoice.draft.invoiceDiscount = patch.invoiceDiscount?.amount ?? 0;
     invoice.draft.invoiceDiscountReason = patch.invoiceDiscount?.reason ?? '';
     invoice.draft.notes = patch.notes;
+    invoice.draft.excludeGst = Boolean(patch.excludeGst);
     if (patch.validUntil && invoice.quotation) {
       if (patch.validUntil < invoice.quotation.date) {
         throw validationError([{ path: 'validUntil', message: 'Valid until cannot be before the quotation date' }]);
@@ -525,7 +535,7 @@ export async function issueInvoice(branchId, id, { version }, actor) {
 
       const supply = placeOfSupply({ branchStateCode: branch.stateCode, customer });
       const invoiceDiscount = draft.invoiceDiscount ?? 0;
-      const calc = compute({ lines, items, invoiceDiscount, interState: supply.interState });
+      const calc = compute({ lines, items, invoiceDiscount, interState: supply.interState, gstExcluded: Boolean(draft.excludeGst) });
       checkAddress(customer, calc.totals.total);
 
       // Materials linked to stock leave it now; too little stock refuses the bill before a number is taken.
@@ -760,7 +770,13 @@ async function draftView(branchId, invoice, session) {
   let calc = null;
   if (lines.length && !lines.some(missingItem)) {
     try {
-      calc = compute({ lines, items, invoiceDiscount: invoice.draft.invoiceDiscount ?? 0, interState: supply.interState });
+      calc = compute({
+        lines,
+        items,
+        invoiceDiscount: invoice.draft.invoiceDiscount ?? 0,
+        interState: supply.interState,
+        gstExcluded: Boolean(invoice.draft.excludeGst),
+      });
     } catch {
       calc = null;
     }
@@ -782,6 +798,7 @@ async function draftView(branchId, invoice, session) {
       ? { amount: invoice.draft.invoiceDiscount, reason: invoice.draft.invoiceDiscountReason ?? '' }
       : null,
     notes: invoice.draft?.notes ?? '',
+    excludeGst: Boolean(invoice.draft?.excludeGst),
     placeOfSupply: { stateCode: supply.stateCode, stateName: supply.stateName, interState: supply.interState },
     totals: calc ? { ...calc.totals } : null,
     settlement: null,

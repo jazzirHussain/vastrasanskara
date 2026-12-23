@@ -319,3 +319,15 @@ test('operations make drafts', async () => {
   const other = await loginAs(app, { roles: ['operations'] });
   expect((await other.agent.get(`/v1/billing/invoices/${new ObjectId()}`)).status).toBe(404);
 });
+
+test('a garment line is named by its price-list product, not its garment type', async () => {
+  const { ops, admin, items, takeOrder } = await world();
+  await admin.agent.patch(`/v1/catalog/items/${items.blouse.id}`).send({ version: 0, name: 'Silk blouse stitching' });
+  const order = await takeOrder({ prices: [450000] });
+  const r = await ops.agent.post(FROM_ORDER).send({ orderId: order.id });
+  expect(r.status).toBe(201);
+  expect(r.body.invoice.lines[0]).toMatchObject({
+    description: `Silk blouse stitching — Blouse (${order.garments[0].garmentNo})`,
+    item: { name: 'Silk blouse stitching' },
+  });
+});

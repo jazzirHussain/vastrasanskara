@@ -32,6 +32,7 @@ export const invoiceDraftSchema = z.strictObject({
   invoiceDiscount: z.strictObject({ amount: billingAmount.positive(), reason: reason(200) }).nullable().default(null),
   notes: text(500).default(''),
   validUntil: ymd.optional(),
+  excludeGst: z.boolean().default(false),
 });
 
 export const fromOrderSchema = z.strictObject({ orderId: id });

@@ -159,3 +159,32 @@ test('only material price-list items can be linked to stock', async () => {
   expect(unlinked.status, JSON.stringify(unlinked.body)).toBe(200);
   expect(unlinked.body.stockItemId).toBeNull();
 });
+
+test('the price list pages in name order and searches and filters on the server', async () => {
+  const { agent } = await admin();
+  await agent.post('/v1/catalog/items').send(blouse({ name: 'Saree fall', hsnSac: '998822' }));
+  await agent.post('/v1/catalog/items').send(blouse({ name: 'Lehenga lining', hsnSac: '998823' }));
+  await agent.post('/v1/catalog/items').send(blouse({ name: 'Blouse stitching', hsnSac: '998824' }));
+  const first = (await agent.get('/v1/catalog/items/page').query({ limit: 2 })).body;
+  expect(first.items.map((i) => i.name)).toEqual(['Blouse stitching', 'Lehenga lining']);
+  expect(first.nextCursor).toEqual(expect.any(String));
+  const second = (await agent.get('/v1/catalog/items/page').query({ limit: 2, cursor: first.nextCursor })).body;
+  expect(second.items.map((i) => i.name)).toEqual(['Saree fall']);
+  expect(second.nextCursor).toBeNull();
+  const byName = (await agent.get('/v1/catalog/items/page').query({ q: 'LEHENGA' })).body;
+  expect(byName.items.map((i) => i.name)).toEqual(['Lehenga lining']);
+  const byHsn = (await agent.get('/v1/catalog/items/page').query({ q: '998824' })).body;
+  expect(byHsn.items.map((i) => i.name)).toEqual(['Blouse stitching']);
+  const byKind = (await agent.get('/v1/catalog/items/page').query({ kind: 'extra_charge' })).body;
+  expect(byKind.items).toEqual([]);
+  expect((await agent.get('/v1/catalog/items/page').query({ limit: 500 })).status).toBe(400);
+});
+
+test('one item can be read by id, with its GST and HSN/SAC', async () => {
+  const { agent } = await admin();
+  const made = (await agent.post('/v1/catalog/items').send(blouse({ name: 'Blouse stitching' }))).body;
+  const r = await agent.get(`/v1/catalog/items/${made.id}`);
+  expect(r.status).toBe(200);
+  expect(r.body).toMatchObject({ id: made.id, name: 'Blouse stitching', hsnSac: '998822', gstSlabs: SLABS });
+  expect((await agent.get('/v1/catalog/items/0123456789abcdef01234567')).status).toBe(404);
+});

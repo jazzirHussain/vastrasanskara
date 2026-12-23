@@ -56,6 +56,8 @@ const ROUTES = [
   ['GET', '/v1/billing/receipt-vouchers/:id', MONEY],
   // Prices are read by staff who see money, and by designers making their quotations and bills.
   ['GET', '/v1/catalog/items', 'billing.draft', DESIGNER],
+  ['GET', '/v1/catalog/items/page', 'billing.draft', DESIGNER],
+  ['GET', '/v1/catalog/items/:id', 'billing.draft', DESIGNER],
   ['POST', '/v1/catalog/items', 'catalog.manage'],
   ['PATCH', '/v1/catalog/items/:id', 'catalog.manage'],
   // Designers may read the product names for their garment types (M13); no prices or tax.

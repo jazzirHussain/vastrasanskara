@@ -70,6 +70,7 @@ export function formFrom(invoice) {
     notes: invoice.notes ?? '',
     validUntil: invoice.quotation?.validUntil ?? '',
     quotationDate: invoice.quotation?.date ?? '',
+    excludeGst: Boolean(invoice.excludeGst),
   };
 }
 
@@ -150,6 +151,7 @@ export function toBody(form, checked = checkForm(form)) {
     invoiceDiscount: checked.billDiscount > 0 ? { amount: checked.billDiscount, reason: form.billDiscount.reason.trim() } : null,
     notes: form.notes.trim(),
     ...(form.validUntil && { validUntil: form.validUntil }),
+    excludeGst: Boolean(form.excludeGst),
   };
 }
 
@@ -158,6 +160,7 @@ export function toBody(form, checked = checkForm(form)) {
  * item, or { code } for an error the server would refuse it with.
  */
 export function previewTotals(form, checked, itemsById, interState) {
+  const gstExcluded = Boolean(form.excludeGst);
   if (!form.lines.length) return { code: 'NO_LINES' };
   if (form.lines.some((l) => !itemsById.has(l.itemId))) return { missing: 'item' };
   // Only the figures matter here: a wrong valid-until date does not stop the totals.
@@ -170,6 +173,7 @@ export function previewTotals(form, checked, itemsById, interState) {
       }),
       invoiceDiscount: checked.billDiscount ?? 0,
       interState,
+      gstExcluded,
     });
     return { calc };
   } catch (error) {

@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { checkCatalogItemRules } from '@vs/shared/schemas/catalog.js';
 import { recordAudit } from '../../core/audit/service.js';
+import { paginate } from '../../core/pagination.js';
 import { withTransaction } from '../../core/db.js';
 import { businessRule, conflict, notFound, validationError } from '../../core/errors.js';
 import { searchNameMatcher } from '../../core/text.js';
@@ -76,6 +77,24 @@ export function listItems(branchId, { active, kind, q } = {}) {
   if (kind) filter.kind = kind;
   if (q) filter.searchName = { $regex: escapeRegex(q.trim().toLowerCase()) };
   return CatalogItem.find(filter).sort({ searchName: 1, _id: 1 }).limit(500).lean();
+}
+
+/**
+ * One page of the price list: items by name, with optional active / kind filters and a search over
+ * the name (any case) and the HSN/SAC code. Returns the page and the cursor of the next one.
+ */
+export function listItemsPage(branchId, { active, kind, q, cursor, limit } = {}) {
+  const filter = { branchId };
+  if (active !== undefined) filter.active = active;
+  if (kind) filter.kind = kind;
+  const text = q?.trim();
+  if (text) {
+    filter.$or = [
+      { searchName: { $regex: escapeRegex(text.toLowerCase()) } },
+      { hsnSac: { $regex: escapeRegex(text) } },
+    ];
+  }
+  return paginate(CatalogItem, filter, { sort: ['searchName', 1], limit, cursor });
 }
 
 export async function getItem(branchId, id) {

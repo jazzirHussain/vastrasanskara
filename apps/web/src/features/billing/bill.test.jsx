@@ -1,5 +1,5 @@
 import { test, expect, vi, afterEach } from 'vitest';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { computeInvoice, formatINR } from '@vs/shared';
@@ -82,10 +82,10 @@ test('create bill from an order opens the draft with garments and charges', asyn
   expect(await screen.findByRole('heading', { name: 'Quotation V/QO/2627/0001', level: 1 })).toBeInTheDocument();
   expect(posted).toEqual({ orderId: 'o1' });
   expect(within(lineCard(1)).getByDisplayValue('Blouse — Blouse 1 (VS/ORD/2627/0007-01)')).toBeInTheDocument();
-  expect(within(lineCard(1)).getByRole('textbox', { name: 'Billed as' })).toHaveValue('Blouse stitching');
+  await waitFor(() => expect(within(lineCard(1)).getByRole('textbox', { name: 'Billed as' })).toHaveValue('Blouse stitching'));
   expect(within(lineCard(2)).getByDisplayValue('Blouse — Blouse 2 (VS/ORD/2627/0007-02)')).toBeInTheDocument();
   expect(within(lineCard(3)).getByDisplayValue('Alteration — Blouse 1 (VS/ORD/2627/0007-01)')).toBeInTheDocument();
-  expect(within(lineCard(3)).getByRole('textbox', { name: 'Billed as' })).toHaveValue('Alteration');
+  await waitFor(() => expect(within(lineCard(3)).getByRole('textbox', { name: 'Billed as' })).toHaveValue('Alteration'));
   // ₹2,000 + ₹2,000 + ₹500 before GST, 5% on each.
   expect(within(totals()).getByText('₹4,500.00')).toBeInTheDocument();
   expect(within(totals()).getByText('GST 5%')).toBeInTheDocument();
@@ -114,7 +114,7 @@ test('totals follow the lines and match the shared calculation', async () => {
   const { puts } = draftServer(draftFixture());
   renderApp('/bills/inv1');
   await screen.findByRole('heading', { name: 'Quotation V/QO/2627/0001', level: 1 });
-  expect(within(totals()).getByText('GST 5%')).toBeInTheDocument();
+  expect(await within(totals()).findByText('GST 5%')).toBeInTheDocument();
   expect(within(totals()).getByText('₹2,100.00')).toBeInTheDocument();
   expect(within(totals()).getByText('GST will be added')).toBeInTheDocument();
 
@@ -137,7 +137,7 @@ test('totals follow the lines and match the shared calculation', async () => {
 
   await userEvent.tab(); // leaving the field saves the draft
   await expect.poll(() => puts.length).toBe(1);
-  expect(puts[0]).toEqual({ version: 0, lines: [lineInput({ rate: 300000 })], invoiceDiscount: null, notes: '', validUntil: '2026-11-27' });
+  expect(puts[0]).toEqual({ version: 0, lines: [lineInput({ rate: 300000 })], invoiceDiscount: null, notes: '', validUntil: '2026-11-27', excludeGst: false });
 });
 
 test('a discount asks why', async () => {
@@ -675,4 +675,17 @@ test('Download quotation refuses while a detail on the bill is wrong', async () 
   expect(await screen.findByText('Fix the highlighted details first')).toBeInTheDocument();
   expect(fetched).toBe(false);
   expect(puts).toHaveLength(0);
+});
+
+test('Add item searches the price list on the server and adds the chosen item', async () => {
+  asFrontDesk();
+  catalog();
+  const { puts } = draftServer(draftFixture());
+  renderApp('/bills/inv1');
+  await screen.findByRole('heading', { name: 'Quotation V/QO/2627/0001', level: 1 });
+  await userEvent.click(screen.getByRole('button', { name: 'Add item' }));
+  await userEvent.type(screen.getByRole('textbox', { name: 'Add from the price list' }), 'fall');
+  await userEvent.click(await screen.findByRole('option', { name: 'Fall and pico' }));
+  await expect.poll(() => puts.length).toBe(1);
+  expect(puts[0].lines.at(-1)).toMatchObject({ itemId: 'i3', source: 'manual', description: 'Fall and pico' });
 });

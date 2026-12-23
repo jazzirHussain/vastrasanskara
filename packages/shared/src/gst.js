@@ -70,7 +70,8 @@ export function taxHeads(taxable, rateBp, interState) {
 
 const sum = (rows, key) => rows.reduce((a, r) => a + r[key], 0);
 
-export function computeInvoice({ lines, invoiceDiscount = 0, interState }) {
+/** `gstExcluded`: no GST is charged on the bill (the rate is 0 and every tax head is 0); the totals are the taxable amounts. */
+export function computeInvoice({ lines, invoiceDiscount = 0, interState, gstExcluded = false }) {
   if (!Array.isArray(lines) || lines.length === 0) throw new GstError('NO_LINES');
   if (!isInt(invoiceDiscount) || invoiceDiscount < 0) throw new RangeError(`Invalid discount: ${invoiceDiscount}`);
 
@@ -94,8 +95,8 @@ export function computeInvoice({ lines, invoiceDiscount = 0, interState }) {
   const out = base.map((b, i) => {
     const invoiceDiscountShare = shares[i];
     const taxable = b.gross - b.discount - invoiceDiscountShare;
-    const rateBp = selectSlabRate(b.input.gstSlabs, { taxable, qtyMilli: b.qtyMilli });
-    const heads = taxHeads(taxable, rateBp, interState);
+    const rateBp = gstExcluded ? 0 : selectSlabRate(b.input.gstSlabs, { taxable, qtyMilli: b.qtyMilli });
+    const heads = gstExcluded ? { cgst: 0, sgst: 0, igst: 0 } : taxHeads(taxable, rateBp, interState);
     return {
       key: b.input.key,
       hsnSac: b.input.hsnSac,

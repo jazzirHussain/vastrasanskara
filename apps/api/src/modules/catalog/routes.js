@@ -4,7 +4,7 @@ import { catalogItemPatchSchema, catalogItemSchema, ITEM_KINDS } from '@vs/share
 import { garmentTypeKey } from '@vs/shared/schemas/settings.js';
 import { actorFrom, requireAnyPermission, requirePermission } from '../../core/auth/middleware.js';
 import { validate, versioned } from '../../core/validate.js';
-import { createItem, listItems, productsForGarmentType, updateItem } from './service.js';
+import { createItem, getItem, listItems, listItemsPage, productsForGarmentType, updateItem } from './service.js';
 
 export function toItemJson(item) {
   return {
@@ -26,6 +26,17 @@ export function toItemJson(item) {
 
 const productsQuery = z.strictObject({ type: garmentTypeKey });
 
+const pageQuery = z.strictObject({
+  active: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
+  kind: z.enum(ITEM_KINDS).optional(),
+  q: z.string().trim().max(100).optional(),
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
 const listQuery = z.strictObject({
   active: z
     .enum(['true', 'false'])
@@ -41,6 +52,17 @@ export function catalogRouter() {
   // Prices are read by staff who see money, and by designers making quotations and bills.
   router.get('/items', requireAnyPermission('money.view', 'billing.draft'), validate({ query: listQuery }), async (req, res) => {
     res.json({ items: (await listItems(req.user.branchId, req.validatedQuery)).map(toItemJson) });
+  });
+
+  // The price list, a page at a time (name order), searched and filtered on the server.
+  router.get('/items/page', requireAnyPermission('money.view', 'billing.draft'), validate({ query: pageQuery }), async (req, res) => {
+    const { items, nextCursor } = await listItemsPage(req.user.branchId, req.validatedQuery);
+    res.json({ items: items.map(toItemJson), nextCursor });
+  });
+
+  // One item, for the bill and price-list lines that name it (their GST and HSN/SAC come with it).
+  router.get('/items/:id', requireAnyPermission('money.view', 'billing.draft'), async (req, res) => {
+    res.json(toItemJson(await getItem(req.user.branchId, req.params.id)));
   });
 
   // The products a garment of this type can be billed as: names and units only, no prices or tax.

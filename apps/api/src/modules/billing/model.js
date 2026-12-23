@@ -209,6 +209,8 @@ export const Invoice = discriminator('invoice', {
     invoiceDiscount: money,
     invoiceDiscountReason: { type: String, default: '' },
     notes: { type: String, default: '' },
+    // No GST is charged on this bill or quotation (set before it is finalized).
+    excludeGst: { type: Boolean, default: false },
   },
   // The quotation a draft is shown as: numbered when the draft is made, kept when the bill is issued.
   quotation: {

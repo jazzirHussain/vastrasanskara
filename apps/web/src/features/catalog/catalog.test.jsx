@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server, asAdmin, asDesigner, asOperations } from '../../test/server.js';
@@ -27,6 +27,24 @@ const blouse = {
 
 function items(list = []) {
   server.use(http.get('/v1/catalog/items', () => HttpResponse.json({ items: list })));
+  server.use(http.get('/v1/catalog/items/page', () => HttpResponse.json({ items: list, nextCursor: null })));
+}
+
+// A stand-in for the server's price-list page: filters by kind and name / HSN/SAC, records each request.
+function serverPage(list, seen = []) {
+  server.use(
+    http.get('/v1/catalog/items/page', ({ request }) => {
+      const url = new URL(request.url);
+      seen.push(Object.fromEntries(url.searchParams));
+      const q = (url.searchParams.get('q') ?? '').toLowerCase();
+      const kind = url.searchParams.get('kind');
+      const found = list.filter(
+        (i) => (!kind || i.kind === kind) && (!q || i.name.toLowerCase().includes(q) || i.hsnSac.includes(q)),
+      );
+      return HttpResponse.json({ items: found, nextCursor: null });
+    }),
+  );
+  return seen;
 }
 
 test('adds a clothing item with the clothing preset', async () => {
@@ -138,22 +156,56 @@ test('a garment type already mapped explains which item has it', async () => {
   expect(await within(dialog).findByText('Blouse stitching already bills Blouse. Change that item first.')).toBeInTheDocument();
 });
 
-test('the search narrows the price list by name or HSN/SAC', async () => {
+test('the search goes to the server by name or HSN/SAC', async () => {
   asAdmin();
   const saree = { ...blouse, id: 'i2', name: 'Saree fall', hsnSac: '5007', garmentTypes: [] };
-  items([blouse, saree]);
+  const seen = serverPage([blouse, saree]);
   renderApp('/catalog');
   const search = await screen.findByRole('searchbox', { name: 'Search price list' });
   expect(await screen.findByText('Saree fall')).toBeInTheDocument();
   await userEvent.type(search, 'blouse');
-  expect(screen.getByText('Blouse stitching')).toBeInTheDocument();
-  expect(screen.queryByText('Saree fall')).toBeNull();
+  expect(await screen.findByText('Blouse stitching')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByText('Saree fall')).toBeNull());
+  expect(seen.at(-1)).toMatchObject({ q: 'blouse' });
   await userEvent.clear(search);
   await userEvent.type(search, '5007');
-  expect(screen.getByText('Saree fall')).toBeInTheDocument();
-  expect(screen.queryByText('Blouse stitching')).toBeNull();
+  expect(await screen.findByText('Saree fall')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByText('Blouse stitching')).toBeNull());
   await userEvent.type(search, 'zzz');
-  expect(screen.getByText('Nothing matches')).toBeInTheDocument();
+  expect(await screen.findByText('Nothing matches')).toBeInTheDocument();
+});
+
+test('the kind filter goes to the server', async () => {
+  asAdmin();
+  const saree = { ...blouse, id: 'i2', name: 'Saree fall', hsnSac: '5007', kind: 'garment', garmentTypes: [] };
+  const seen = serverPage([blouse, saree]);
+  renderApp('/catalog');
+  expect(await screen.findByText('Saree fall')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('textbox', { name: 'Kind' }));
+  await userEvent.click(await screen.findByRole('option', { name: 'Garment' }));
+  await waitFor(() => expect(screen.queryByText('Blouse stitching')).toBeNull());
+  expect(screen.getByText('Saree fall')).toBeInTheDocument();
+  expect(seen.at(-1)).toMatchObject({ kind: 'garment' });
+});
+
+test('more items load a page at a time', async () => {
+  asAdmin();
+  const seen = [];
+  server.use(
+    http.get('/v1/catalog/items/page', ({ request }) => {
+      const cursor = new URL(request.url).searchParams.get('cursor');
+      seen.push(cursor);
+      return HttpResponse.json(
+        cursor ? { items: [{ ...blouse, id: 'i3', name: 'Lehenga lining' }], nextCursor: null } : { items: [blouse], nextCursor: 'next' },
+      );
+    }),
+  );
+  renderApp('/catalog');
+  expect(await screen.findByText('Blouse stitching')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+  expect(await screen.findByText('Lehenga lining')).toBeInTheDocument();
+  expect(seen).toEqual([null, 'next']);
+  expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
 });
 
 test('operations and designers do not see Price list', async () => {

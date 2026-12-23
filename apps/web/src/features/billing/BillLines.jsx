@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button, Group, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { formatINR } from '@vs/shared/money.js';
 import { useProductsForType } from '../catalog/catalogApi.js';
+import { PriceListPicker } from '../catalog/PriceListPicker.jsx';
 import { lineForItem, switchDiscountMode } from './draftForm.js';
 
 const HALDI_TEXT = 'var(--mantine-color-haldi-8)';
@@ -68,12 +69,18 @@ function itemOptions(items, currentId, itemsById) {
   return options;
 }
 
-function LineCard({ n, line, check, items, itemsById, canDiscount, onChange, onRemove, onCommit }) {
-  // A garment line bills as one of the products for its garment type (M13).
+function LineCard({ n, line, check, itemsById, canDiscount, onChange, onRemove, onCommit }) {
+  // A garment line bills as one of the products for its garment type (M13); other lines search the price list.
   const products = useProductsForType(line.source === 'garment' ? line.garmentType : null).data?.products;
-  const options = line.source === 'garment' && products ? products : items;
   const set = (fields, commit = false) => onChange({ ...line, ...fields }, commit);
   const id = `line-${line.key}`;
+  const pickerProps = {
+    id: `${id}-item`,
+    label: 'Billed as',
+    size: 'md',
+    placeholder: 'Choose from the price list',
+    styles: check.warnings.item ? { input: { borderColor: 'var(--mantine-color-haldi-6)', borderWidth: 2 } } : undefined,
+  };
   return (
     <div role="group" aria-label={`Line ${n}`} className="vs-panel" style={{ padding: 16 }} onBlur={onCommit}>
       <Stack gap="sm">
@@ -86,19 +93,24 @@ function LineCard({ n, line, check, items, itemsById, canDiscount, onChange, onR
           error={check.errors.description}
         />
         <div>
-          <Select
-            id={`${id}-item`}
-            label="Billed as"
-            size="md"
-            placeholder="Choose from the price list"
-            searchable
-            allowDeselect={false}
-            nothingFoundMessage="Nothing on the price list matches"
-            data={itemOptions(options, line.itemId, itemsById)}
-            value={line.itemId}
-            onChange={(itemId) => set({ itemId }, true)}
-            styles={check.warnings.item ? { input: { borderColor: 'var(--mantine-color-haldi-6)', borderWidth: 2 } } : undefined}
-          />
+          {line.source === 'garment' && products ? (
+            <Select
+              {...pickerProps}
+              searchable
+              allowDeselect={false}
+              nothingFoundMessage="Nothing on the price list matches"
+              data={itemOptions(products, line.itemId, itemsById)}
+              value={line.itemId}
+              onChange={(itemId) => set({ itemId }, true)}
+            />
+          ) : (
+            <PriceListPicker
+              {...pickerProps}
+              value={line.itemId}
+              selected={itemsById.get(line.itemId) ?? null}
+              onPick={(item) => set({ itemId: item.id }, true)}
+            />
+          )}
           {check.warnings.item && <Todo>{check.warnings.item}</Todo>}
         </div>
         <SimpleGrid cols={{ base: 2, sm: canDiscount ? 4 : 2 }} spacing="sm">
@@ -159,29 +171,26 @@ function LineCard({ n, line, check, items, itemsById, canDiscount, onChange, onR
 }
 
 /** Picks a price-list item for a new line. */
-function AddItem({ items, onAdd }) {
+function AddItem({ onAdd }) {
   const [open, setOpen] = useState(false);
   if (!open) {
     return (
-      <Button variant="default" size="md" onClick={() => setOpen(true)} disabled={!items.length} style={{ alignSelf: 'flex-start' }}>
+      <Button variant="default" size="md" onClick={() => setOpen(true)} style={{ alignSelf: 'flex-start' }}>
         Add item
       </Button>
     );
   }
   return (
     <Group align="flex-end" gap="xs">
-      <Select
+      <PriceListPicker
         label="Add from the price list"
         size="md"
-        searchable
         dropdownOpened
         placeholder="Type to search"
-        nothingFoundMessage="Nothing on the price list matches"
-        data={items.map((i) => ({ value: i.id, label: i.name }))}
         value={null}
-        onChange={(id) => {
+        onPick={(item) => {
           setOpen(false);
-          if (id) onAdd(items.find((i) => i.id === id));
+          onAdd(item);
         }}
         style={{ flex: 1, minWidth: 220 }}
         data-autofocus
@@ -198,7 +207,7 @@ function AddItem({ items, onAdd }) {
  * discount, the line's amount and Remove; then "Add item". `onChange(lines, commit)` — commit
  * saves straight away (choices, adding, removing); typed fields save when the card loses focus.
  */
-export function BillLines({ lines, checks, items, itemsById, canDiscount, onChange, onCommit }) {
+export function BillLines({ lines, checks, itemsById, canDiscount, onChange, onCommit }) {
   const replace = (i, line, commit) => onChange(lines.map((l, j) => (j === i ? line : l)), commit);
   return (
     <Stack gap="sm">
@@ -213,7 +222,6 @@ export function BillLines({ lines, checks, items, itemsById, canDiscount, onChan
           n={i + 1}
           line={line}
           check={checks[i]}
-          items={items}
           itemsById={itemsById}
           canDiscount={canDiscount}
           onChange={(next, commit) => replace(i, next, commit)}
@@ -221,7 +229,7 @@ export function BillLines({ lines, checks, items, itemsById, canDiscount, onChan
           onCommit={onCommit}
         />
       ))}
-      <AddItem items={items} onAdd={(item) => onChange([...lines, lineForItem(item)], true)} />
+      <AddItem onAdd={(item) => onChange([...lines, lineForItem(item)], true)} />
     </Stack>
   );
 }

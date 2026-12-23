@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { IconDots } from '@tabler/icons-react';
-import { Alert, Anchor, Button, Group, Loader, Menu, Modal, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Alert, Anchor, Button, Checkbox, Group, Loader, Menu, Modal, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { toMilli } from '@vs/shared/gst.js';
 import { formatINR, mulDivRound } from '@vs/shared/money.js';
@@ -12,7 +12,7 @@ import { PHONE_QUERY } from '../../components/ResponsiveTable.jsx';
 import { StatusBadge } from '../../components/StatusBadge.jsx';
 import { billErrorMessage } from '../../lib/errorMessages.js';
 import { fieldErrors } from '../../lib/fieldErrors.js';
-import { useCatalogItems } from '../catalog/catalogApi.js';
+import { useCatalogItemsById } from '../catalog/catalogApi.js';
 import { BillLines, DiscountField } from './BillLines.jsx';
 import { BillTotals } from './BillTotals.jsx';
 import { BillWarnings, blockingWarnings } from './BillWarnings.jsx';
@@ -112,13 +112,10 @@ function ReadOnlyDraft({ invoice }) {
 }
 
 function EditableDraft(props) {
-  const catalog = useCatalogItems();
-  if (catalog.isPending) return <Loader />;
-  if (catalog.error) return <Alert color="red">{catalog.error.message}</Alert>;
-  return <DraftForm {...props} allItems={catalog.data.items} />;
+  return <DraftForm {...props} />;
 }
 
-function DraftForm({ invoice, allItems, onIssue, onReload }) {
+function DraftForm({ invoice, onIssue, onReload }) {
   const { can } = useAuth();
   const phone = usePhone();
   // The order's money (advance held) is for staff who see money; designers do not read it.
@@ -134,8 +131,8 @@ function DraftForm({ invoice, allItems, onIssue, onReload }) {
   const savedRef = useRef(JSON.stringify(toBody(formRef.current)));
   const queue = useRef(Promise.resolve(true));
 
-  const itemsById = useMemo(() => new Map(allItems.map((i) => [i.id, i])), [allItems]);
-  const activeItems = useMemo(() => allItems.filter((i) => i.active), [allItems]);
+  // Only the items on this bill are loaded (the pickers search the price list themselves).
+  const itemsById = useCatalogItemsById(form.lines.map((l) => l.itemId).filter(Boolean));
   const checked = checkForm(form);
   const preview = previewTotals(form, checked, itemsById, invoice.placeOfSupply.interState);
   const lineKeys = new Set(form.lines.map((l) => l.key));
@@ -232,7 +229,6 @@ function DraftForm({ invoice, allItems, onIssue, onReload }) {
         <BillLines
           lines={form.lines}
           checks={checked.lines}
-          items={activeItems}
           itemsById={itemsById}
           canDiscount={canDiscount}
           onChange={(lines, commitNow) => update({ lines }, commitNow)}
@@ -257,6 +253,13 @@ function DraftForm({ invoice, allItems, onIssue, onReload }) {
             </Button>
           ))}
 
+        <Checkbox
+          label="Exclude GST"
+          description="No GST is charged on this quotation or bill. Can be changed until the bill is finalized."
+          checked={form.excludeGst}
+          onChange={(e) => update({ excludeGst: e.currentTarget.checked }, true)}
+        />
+
         <QuotationDownload invoiceId={invoice.id} onBeforeDownload={commit} />
 
         <Textarea
@@ -270,6 +273,7 @@ function DraftForm({ invoice, allItems, onIssue, onReload }) {
 
         <BillTotals
           draft
+          gstExcluded={form.excludeGst}
           totals={preview.calc?.totals}
           rates={rates}
           interState={invoice.placeOfSupply.interState}

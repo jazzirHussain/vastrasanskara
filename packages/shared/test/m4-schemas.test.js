@@ -65,7 +65,7 @@ test('a discount needs a reason', () => {
 test('line keys are unique', () => {
   expect(invoiceDraftSchema.safeParse({ lines: [line, { ...line, key: 'b' }] }).success).toBe(true);
   expect(invoiceDraftSchema.safeParse({ lines: [line, line] }).success).toBe(false);
-  expect(invoiceDraftSchema.parse({ lines: [] })).toEqual({ lines: [], invoiceDiscount: null, notes: '' });
+  expect(invoiceDraftSchema.parse({ lines: [] })).toEqual({ lines: [], invoiceDiscount: null, notes: '', excludeGst: false });
 });
 
 test('quantity allows three decimals', () => {

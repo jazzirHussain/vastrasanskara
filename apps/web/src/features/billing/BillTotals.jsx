@@ -41,7 +41,7 @@ function gstRow(totals, rates, interState) {
  * - `draft`: says GST is added; `advance` is the order's advance that issuing will use.
  * - `settlement` for an issued bill. `unavailable` ({ missing } or { code }) when a draft cannot be totalled yet.
  */
-export function BillTotals({ totals, rates = [], interState = false, draft = false, advance = 0, settlement, amountInWords, unavailable }) {
+export function BillTotals({ totals, rates = [], interState = false, draft = false, gstExcluded = false, advance = 0, settlement, amountInWords, unavailable }) {
   let body;
   if (unavailable) {
     body = (
@@ -59,8 +59,12 @@ export function BillTotals({ totals, rates = [], interState = false, draft = fal
             <Row label="Discount" value={minus(totals.discount)} />
           </>
         )}
-        <Row label="Before GST" hint={draft ? 'GST will be added' : null} value={formatINR(totals.taxable)} />
-        {gstRow(totals, rates, interState)}
+        <Row
+          label="Before GST"
+          hint={gstExcluded ? null : draft ? 'GST will be added' : null}
+          value={formatINR(totals.taxable)}
+        />
+        {gstExcluded ? <Row label="GST" hint="Excluded from this bill" value={formatINR(0)} /> : gstRow(totals, rates, interState)}
         {totals.roundOff !== 0 && (
           <Row label="Round-off" value={totals.roundOff > 0 ? `+${formatINR(totals.roundOff)}` : minus(-totals.roundOff)} />
         )}
