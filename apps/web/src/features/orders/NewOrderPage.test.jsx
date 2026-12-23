@@ -282,6 +282,30 @@ test('an order without an enquiry sends enquiryId null', async () => {
   expect(screen.queryByText(/From enquiry/)).toBeNull();
 });
 
+test('the order form number is optional and sent trimmed', async () => {
+  asFrontDesk(); designers(); latest(); let body;
+  taken((b) => { body = b; });
+  sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft({ step: 0 })));
+  renderApp('/orders/new');
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Order form no.' }), '  FRM-0457 ');
+  await userEvent.click(screen.getByRole('button', { name: 'Next: garments' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Next: dates' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Next: review' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Take order' }));
+  await waitFor(() => expect(body).toBeTruthy());
+  expect(body.formRef).toBe('FRM-0457');
+});
+
+test('an empty order form number is sent as null', async () => {
+  asFrontDesk(); designers(); latest(); let body;
+  taken((b) => { body = b; });
+  sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft()));
+  renderApp('/orders/new');
+  await userEvent.click(await screen.findByRole('button', { name: 'Take order' }));
+  await waitFor(() => expect(body).toBeTruthy());
+  expect(body.formRef).toBeNull();
+});
+
 test('a saved draft for the same enquiry is kept', async () => {
   asFrontDesk(); designers(); latest(); fromEnquiry();
   sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft({ enquiryId: 'e1', enquiryName: 'Priya Sharma', notes: 'Kept' })));

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Button, Loader, SegmentedControl, Stack, Text } from '@mantine/core';
+import { Alert, Button, Loader, SegmentedControl, Stack, Text, TextInput } from '@mantine/core';
+import { IconSearch } from '@tabler/icons-react';
 import { formatINR } from '@vs/shared/money.js';
 import { EmptyState } from '../../components/EmptyState.jsx';
 import { Money } from '../../components/Money.jsx';
@@ -23,7 +24,13 @@ export function describeGst(slabs) {
 export function CatalogPage() {
   const [filter, setFilter] = useState('all');
   const [editing, setEditing] = useState(null);
+  const [search, setSearch] = useState('');
   const { data, isPending, error } = useCatalogItems({ active: FILTERS[filter] });
+  const needle = search.trim().toLowerCase();
+  // The whole list comes in one response, so the search narrows it here: name, kind or HSN/SAC.
+  const items = (data?.items ?? []).filter(
+    (i) => !needle || [i.name, KIND_LABELS[i.kind], i.hsnSac].some((v) => v?.toLowerCase().includes(needle)),
+  );
 
   return (
     <Stack gap={0}>
@@ -41,6 +48,14 @@ export function CatalogPage() {
           value={filter}
           onChange={setFilter}
         />
+        <TextInput
+          type="search"
+          aria-label="Search price list"
+          placeholder="Search by name, kind or HSN/SAC"
+          leftSection={<IconSearch size={16} aria-hidden="true" />}
+          value={search}
+          onChange={(e) => setSearch(e.currentTarget.value)}
+        />
         {isPending && <Loader />}
         {error && <Alert color="red">{error.message}</Alert>}
         {data && data.items.length === 0 &&
@@ -52,10 +67,13 @@ export function CatalogPage() {
           ) : (
             <EmptyState title="Nothing here" body="No items match this filter." />
           ))}
-        {data && data.items.length > 0 && (
+        {data && data.items.length > 0 && items.length === 0 && (
+          <EmptyState title="Nothing matches" body={`No item matches “${search.trim()}”.`} />
+        )}
+        {items.length > 0 && (
           <ResponsiveTable
             label="Price list"
-            rows={data.items}
+            rows={items}
             rowKey={(i) => i.id}
             columns={[
               { key: 'name', header: 'Name', primary: true, render: (i) => <Text fw={600}>{i.name}</Text> },

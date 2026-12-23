@@ -9,9 +9,11 @@ const appointmentSchema = new mongoose.Schema({
   branchId: { type: ObjectId, ref: 'Branch', required: true },
   type: { type: String, enum: APPOINTMENT_TYPES, required: true },
   designerId: { type: ObjectId, ref: 'User', required: true },
-  // Exactly one of customerId / enquiryId. An enquiry converted later resolves its customer at read time.
+  // Exactly one of customerId / enquiryId / clientName. An enquiry converted later resolves its customer at read time.
+  // clientName: free text for someone not on file (no customer or enquiry, so no reminders to them).
   customerId: { type: ObjectId, ref: 'Customer', default: null },
   enquiryId: { type: ObjectId, ref: 'Enquiry', default: null },
+  clientName: { type: String, default: null },
   // IST day of `start` (appointments never cross midnight).
   date: { type: String, required: true },
   start: { type: Date, required: true },

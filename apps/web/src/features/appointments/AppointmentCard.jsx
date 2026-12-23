@@ -15,8 +15,8 @@ const CLOSED = { completed: ['completed', 'Done'], no_show: ['cancelled', "Didn'
 
 /** '11:00 am – 12:00 pm' for an appointment. */
 export const timeRange = (a) => `${time12(a.time)} – ${time12(istTime(new Date(a.end)))}`;
-/** Who the appointment is for: the customer, else the enquiry. */
-export const whoOf = (a) => a.customer ?? a.enquiry ?? { name: '', phone: null };
+/** Who the appointment is for: the customer, else the enquiry, else the name typed when booking. */
+export const whoOf = (a) => a.customer ?? a.enquiry ?? { name: a.clientName ?? '', phone: null };
 
 /**
  * One appointment: time, type, who (phone as a call link), garments and note; done or no-show ones

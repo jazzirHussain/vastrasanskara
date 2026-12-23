@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { atIstTime } from '@vs/shared/fy.js';
 import { DEFAULT_SETTINGS } from '@vs/shared/schemas/settings.js';
 import { appointmentFixture, dayFixture } from '../../test/frontOffice.js';
-import { bookingBody, bookingDefaults, dayChoices, freeGaps, timeChoices } from './bookingForm.js';
+import { bookingBody, bookingDefaults, dayChoices, freeGaps, hasClient, timeChoices } from './bookingForm.js';
 
 const D = '2026-12-01';
 const settings = { ...DEFAULT_SETTINGS, openingTime: '10:00', closingTime: '13:00' };
@@ -42,6 +42,7 @@ test('links pre-fill the form', () => {
     type: 'fitting',
     customerId: 'c1',
     enquiryId: null,
+    clientName: '',
     designerId: 'des1',
     date: '2026-12-03',
     time: '12:15',
@@ -62,6 +63,7 @@ test('the booking body names the party, the time and the garments', () => {
     designerId: 'des1',
     customerId: null,
     enquiryId: 'e1',
+    clientName: null,
     date: D,
     time: '11:00',
     minutes: 60,
@@ -71,6 +73,15 @@ test('the booking body names the party, the time and the garments', () => {
   const fitting = { ...form, type: 'fitting', customerId: 'c1', enquiryId: null, garmentIds: ['g1'] };
   expect(bookingBody(fitting).garmentIds).toEqual(['g1']);
   expect(bookingBody({ ...fitting, type: 'pickup' }).garmentIds).toEqual([]);
+});
+
+test('with no customer or enquiry chosen, the typed name is the client', () => {
+  const typed = { ...bookingDefaults(new URLSearchParams('designerId=des1&time=11:00'), { settings, today: D }), clientName: '  Ravi Kumar ' };
+  expect(hasClient(typed)).toBe(true);
+  expect(bookingBody(typed)).toMatchObject({ customerId: null, enquiryId: null, clientName: 'Ravi Kumar' });
+  expect(hasClient({ ...typed, clientName: '   ' })).toBe(false);
+  // A chosen customer or enquiry takes the name's place.
+  expect(bookingBody({ ...typed, enquiryId: 'e1' })).toMatchObject({ enquiryId: 'e1', clientName: null });
 });
 
 test('day chips are today, tomorrow and the next five days', () => {

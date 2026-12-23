@@ -15,6 +15,7 @@ export function bookingDefaults(params, { settings, today }) {
     type,
     customerId: params.get('customerId') || null,
     enquiryId: params.get('customerId') ? null : params.get('enquiryId') || null,
+    clientName: '',
     designerId: params.get('designerId') || null,
     date: params.get('date') || today,
     time: QUARTER.test(time) ? time : '',
@@ -44,13 +45,18 @@ export function timeChoices(day, { designerId, minutes, settings, now, exceptId 
   });
 }
 
+/** Who the form is for: a chosen customer or enquiry, else the typed name (`clientName`), if any. */
+export const hasClient = (form) => Boolean(form.customerId || form.enquiryId || form.clientName?.trim());
+
 /** The POST /v1/appointments body. */
 export function bookingBody(form) {
+  const named = !form.customerId && !form.enquiryId;
   return {
     type: form.type,
     designerId: form.designerId,
     customerId: form.customerId ?? null,
     enquiryId: form.customerId ? null : (form.enquiryId ?? null),
+    clientName: named ? form.clientName.trim() || null : null,
     date: form.date,
     time: form.time,
     minutes: form.minutes,

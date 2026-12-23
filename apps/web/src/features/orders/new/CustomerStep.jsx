@@ -119,6 +119,19 @@ export function CustomerStep({ draft, update, designers }) {
         )}
       </section>
 
+      <section>
+        <TextInput
+          label="Order form no."
+          description="The reference on the paper order form, if there is one"
+          placeholder="As written on the form"
+          size="md"
+          maxLength={40}
+          value={draft.formRef}
+          onChange={(e) => update({ formRef: e.currentTarget.value })}
+          maw={420}
+        />
+      </section>
+
       <Group align="flex-end" gap="xl">
         <Switch
           label="Rush order"

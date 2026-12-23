@@ -52,6 +52,11 @@ export function OrderPage() {
               Old no. {o.legacyRef}
             </Text>
           )}
+          {o.formRef && (
+            <Text size="sm" c="var(--vs-muted)" className="vs-figures">
+              Form {o.formRef}
+            </Text>
+          )}
           <OrderFlags order={o} />
         </Group>
       </PageHeader>

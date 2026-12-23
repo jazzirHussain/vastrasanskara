@@ -30,6 +30,8 @@ export const orderCreateSchema = z.strictObject({
   pickupDate: ymd,
   occasionDate: ymd.nullable().default(null),
   notes: z.string().trim().max(2000).default(''),
+  // The reference printed on the paper order form the order was written on (optional).
+  formRef: z.string().trim().max(40).nullable().default(null),
   garments: z.array(garmentInputSchema).min(1).max(50),
   // The enquiry this order was taken from; saving the order marks it converted.
   enquiryId: objectId.nullable().default(null),

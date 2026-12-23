@@ -52,6 +52,7 @@ export function toOrderSummary({ order, garments, customerName, designerName }, 
     orderNo: order.orderNo,
     // The old paper number, for orders brought in from earlier records.
     legacyRef: order.legacyRef ?? null,
+    formRef: order.formRef ?? null,
     status: order.status,
     priority: order.priority,
     pickupDate: order.pickupDate,

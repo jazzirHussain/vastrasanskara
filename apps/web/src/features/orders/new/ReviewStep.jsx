@@ -35,6 +35,7 @@ export function ReviewStep({ draft, garmentTypes, designers }) {
             </Text>
           </Fact>
           <Fact label="Designer">{designer}</Fact>
+          {draft.formRef.trim() && <Fact label="Order form no.">{draft.formRef.trim()}</Fact>}
           <Fact label="Pickup">
             <DateLabel ymd={draft.pickupDate} />
           </Fact>

@@ -10,7 +10,7 @@ export function CancelDialog({ appointment: a, onClose }) {
   const phone = useMediaQuery(PHONE_QUERY, false, { getInitialValueInEffect: false });
   const [reason, setReason] = useState('');
   const cancel = useCancelAppointment(a.id);
-  const who = a.customer ?? a.enquiry;
+  const who = a.customer ?? a.enquiry ?? { name: a.clientName };
   async function confirm() {
     try {
       await cancel.mutateAsync({ version: a.version, reason: reason.trim() });

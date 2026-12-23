@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Anchor, Badge, Group, Loader, Stack, Text, TextInput, UnstyledButton } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { IconSearch } from '@tabler/icons-react';
@@ -52,14 +51,18 @@ function Matches({ q, onChange }) {
         </UnstyledButton>
       ))}
       {(customers.isPending || enquiries.isPending) && <Loader size="xs" />}
-      {rows.length === 0 && !customers.isPending && !enquiries.isPending && <Text size="sm">Nobody matches “{q}”.</Text>}
+      {rows.length === 0 && !customers.isPending && !enquiries.isPending && (
+        <Text size="sm">Nobody matches “{q}”. It will be booked under that name.</Text>
+      )}
     </Stack>
   );
 }
 
-/** "Who": one search over customers and open enquiries; once chosen, the name with "Change". */
-export function PartyPicker({ customerId, enquiryId, onChange }) {
-  const [search, setSearch] = useState('');
+/**
+ * "Who": one search over customers and open enquiries; once chosen, the name with "Change". What is
+ * typed with nothing chosen is the name the appointment is booked under (`search` / `onSearch`).
+ */
+export function PartyPicker({ customerId, enquiryId, search, onSearch, onChange }) {
   const [q] = useDebouncedValue(search.trim(), 250);
   if (customerId || enquiryId) {
     return (
@@ -84,7 +87,7 @@ export function PartyPicker({ customerId, enquiryId, onChange }) {
         placeholder="Name or phone"
         leftSection={<IconSearch size={16} aria-hidden="true" />}
         value={search}
-        onChange={(e) => setSearch(e.currentTarget.value)}
+        onChange={(e) => onSearch(e.currentTarget.value)}
       />
       {q && <Matches q={q} onChange={onChange} />}
     </div>

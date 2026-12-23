@@ -138,6 +138,24 @@ test('a garment type already mapped explains which item has it', async () => {
   expect(await within(dialog).findByText('Blouse stitching already bills Blouse. Change that item first.')).toBeInTheDocument();
 });
 
+test('the search narrows the price list by name or HSN/SAC', async () => {
+  asAdmin();
+  const saree = { ...blouse, id: 'i2', name: 'Saree fall', hsnSac: '5007', garmentTypes: [] };
+  items([blouse, saree]);
+  renderApp('/catalog');
+  const search = await screen.findByRole('searchbox', { name: 'Search price list' });
+  expect(await screen.findByText('Saree fall')).toBeInTheDocument();
+  await userEvent.type(search, 'blouse');
+  expect(screen.getByText('Blouse stitching')).toBeInTheDocument();
+  expect(screen.queryByText('Saree fall')).toBeNull();
+  await userEvent.clear(search);
+  await userEvent.type(search, '5007');
+  expect(screen.getByText('Saree fall')).toBeInTheDocument();
+  expect(screen.queryByText('Blouse stitching')).toBeNull();
+  await userEvent.type(search, 'zzz');
+  expect(screen.getByText('Nothing matches')).toBeInTheDocument();
+});
+
 test('operations and designers do not see Price list', async () => {
   asOperations();
   const first = renderApp('/');

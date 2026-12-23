@@ -95,6 +95,17 @@ test("an enquiry's appointment moves it to appointment booked", async () => {
   expect(after.log.at(-1)).toMatchObject({ kind: 'appointment', text: 'Appointment booked for Tue 1 Dec, 11:00 am' });
 });
 
+test('with no customer or enquiry, the typed name is the client', async () => {
+  const { ops, at } = await setup();
+  const r = await book(ops, at('11:00', { customerId: null, clientName: 'Ravi Kumar' }));
+  ok(r, 201);
+  expect(r.body.appointment).toMatchObject({ customer: null, enquiry: null, clientName: 'Ravi Kumar' });
+  const listed = await ops.agent.get('/v1/appointments').query({ from: D, to: D });
+  expect(listed.body.items.find((a) => a.id === r.body.appointment.id)).toMatchObject({ clientName: 'Ravi Kumar' });
+  err(await book(ops, at('12:00', { customerId: null })), 400, 'VALIDATION_FAILED');
+  err(await book(ops, at('12:00', { clientName: 'Ravi Kumar' })), 400, 'VALIDATION_FAILED');
+});
+
 test('a lost enquiry cannot be booked', async () => {
   const { ops, at } = await setup();
   const e = (await addEnquiry(ops)).body.enquiry;

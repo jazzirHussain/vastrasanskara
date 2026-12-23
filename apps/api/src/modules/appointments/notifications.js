@@ -77,7 +77,7 @@ export async function emitAppointmentEvent(
   const when = appointmentWhen(appointment.start);
   const label = APPOINTMENT_TYPE_LABELS[appointment.type];
   const vars = {
-    customerName: (customerId && customers.get(String(customerId))?.name) || enquiry?.name || '',
+    customerName: (customerId && customers.get(String(customerId))?.name) || enquiry?.name || appointment.clientName || '',
     when,
     previousWhen: previous ? appointmentWhen(previous.start) : '',
     designerName: names.get(String(appointment.designerId)) ?? '',
