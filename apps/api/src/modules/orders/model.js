@@ -12,6 +12,8 @@ const orderSchema = new mongoose.Schema({
   legacyRef: { type: String, default: null },
   // legacyRef as matched: trimmed, lower case, single spaces ('AB-12' and ' ab-12' are one order).
   legacyRefKey: { type: String, default: null },
+  // The reference on the paper order form this order was written on (new orders; not unique).
+  formRef: { type: String, default: null },
   customerId: { type: ObjectId, ref: 'Customer', required: true },
   designerId: { type: ObjectId, ref: 'User', required: true },
   priority: { type: String, enum: ['normal', 'rush'], default: 'normal' },

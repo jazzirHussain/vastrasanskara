@@ -26,6 +26,7 @@ function freshDraft() {
     customer: null,
     designerId: null,
     priority: 'normal',
+    formRef: '',
     garments: [newGarment()],
     pickupDate: '',
     occasionDate: '',
@@ -79,6 +80,7 @@ export function orderBody(draft, latest) {
     pickupDate: draft.pickupDate,
     occasionDate: draft.occasionDate || null,
     notes: draft.notes.trim(),
+    formRef: draft.formRef?.trim() || null,
     enquiryId: draft.enquiryId ?? null,
     garments: draft.garments.map((g) => ({
       type: g.type,
