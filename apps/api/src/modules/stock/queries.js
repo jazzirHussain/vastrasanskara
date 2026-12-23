@@ -154,7 +154,18 @@ const PICKER_LIMIT = 20;
  */
 export function pickerFilter(branchId, text, mode) {
   const filter = { branchId: oid(branchId), active: true };
-  if (text) filter.searchName = { $regex: mode === 'prefix' ? `^${escapeRegex(text)}` : escapeRegex(text) };
+  if (!text) return filter;
+  const pattern = escapeRegex(text);
+  if (mode === 'prefix') {
+    filter.searchName = { $regex: `^${pattern}` };
+    return filter;
+  }
+  // Contains: the name, or the brand or colour (kept in their case, so matched ignoring case).
+  filter.$or = [
+    { searchName: { $regex: pattern } },
+    { brand: { $regex: pattern, $options: 'i' } },
+    { colour: { $regex: pattern, $options: 'i' } },
+  ];
   return filter;
 }
 

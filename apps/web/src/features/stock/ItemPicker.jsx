@@ -5,8 +5,8 @@ import { IconSearch } from '@tabler/icons-react';
 import { showQty } from './qty.js';
 import { usePicker } from './stockApi.js';
 
-/** "Red silk · Raw silk — 8.5 m free": what a picker row says. Quantities only, never a price. */
-export const pickerLabel = (it) => `${[it.name, it.brand].filter(Boolean).join(' · ')} — ${showQty(it.free, it.usageUnit)} free`;
+/** "Armani · Armani · Navy — 17 m free": what a picker row says. Quantities only, never a price. */
+export const pickerLabel = (it) => `${[it.name, it.brand, it.colour].filter(Boolean).join(' · ')} — ${showQty(it.free, it.usageUnit)} free`;
 
 /** Choosing a stock item for a garment: a search box and matching items with their free stock. `exclude` hides chosen ids. */
 export function ItemPicker({ onPick, exclude = [] }) {

@@ -228,7 +228,7 @@ test('a material item can be taken from stock', async () => {
   await userEvent.type(within(dialog).getByLabelText('HSN/SAC code'), '5007');
   await userEvent.type(within(dialog).getByLabelText('Default price (₹)'), '1500');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Take from stock (optional)' }));
-  await userEvent.click(await within(dialog).findByRole('button', { name: 'Red silk · Raw silk — 8.5 m free' }));
+  await userEvent.click(await within(dialog).findByRole('button', { name: 'Red silk · Raw silk · Red — 8.5 m free' }));
   expect(within(dialog).getByText('Taken from stock: Red silk')).toBeInTheDocument();
   await userEvent.click(within(dialog).getByRole('button', { name: 'Save item' }));
   await expect.poll(() => body?.stockItemId).toBe(silkId);

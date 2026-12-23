@@ -191,7 +191,7 @@ test('materials chosen for a garment line are sent with the order in milli-units
   await userEvent.click(within(garment).getByRole('button', { name: 'Materials (optional)' }));
   expect(within(garment).getByText('Each of the 20 garments gets these')).toBeInTheDocument();
   await userEvent.click(within(garment).getByRole('button', { name: 'Add material' }));
-  await userEvent.click(await within(garment).findByRole('button', { name: 'Red silk · Raw silk — 8.5 m free' }));
+  await userEvent.click(await within(garment).findByRole('button', { name: 'Red silk · Raw silk · Red — 8.5 m free' }));
   for (let i = 0; i < 3; i += 1) await userEvent.click(within(garment).getByRole('button', { name: 'More' }));
   await userEvent.click(screen.getByRole('button', { name: 'Next: dates' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Next: review' }));

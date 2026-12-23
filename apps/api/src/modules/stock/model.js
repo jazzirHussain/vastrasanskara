@@ -60,6 +60,9 @@ const stockItemSchema = new mongoose.Schema(
 );
 stockItemSchema.plugin(commonFields);
 stockItemSchema.index({ branchId: 1, active: 1, searchName: 1 }, { name: 'by_name' });
+// The picker also finds items by brand and colour.
+stockItemSchema.index({ branchId: 1, brand: 1 }, { name: 'by_brand' });
+stockItemSchema.index({ branchId: 1, colour: 1 }, { name: 'by_colour' });
 stockItemSchema.index({ branchId: 1, searchName: 1 }, { name: 'low', partialFilterExpression: { low: true } });
 
 export const StockItem = mongoose.models.StockItem ?? mongoose.model('StockItem', stockItemSchema);

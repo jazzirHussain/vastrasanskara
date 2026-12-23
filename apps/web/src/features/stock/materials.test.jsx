@@ -30,7 +30,7 @@ test('a designer adds materials to their garment without seeing prices', async (
   const materials = await screen.findByRole('region', { name: 'Materials' });
   await userEvent.click(await within(materials).findByRole('button', { name: 'Add material' }));
   await userEvent.type(within(materials).getByRole('textbox', { name: 'Find material' }), 'silk');
-  const row = await within(materials).findByRole('button', { name: 'Red silk · Raw silk — 8.5 m free' });
+  const row = await within(materials).findByRole('button', { name: 'Red silk · Raw silk · Red — 8.5 m free' });
   expect(materials.textContent).not.toContain('₹');
   await userEvent.click(row);
   // A new line starts at one step (0.25 m); three taps make it 1 m.
