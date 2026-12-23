@@ -5,6 +5,7 @@ import { DateLabel, todayYmd } from '../../components/DateLabel.jsx';
 import { Money } from '../../components/Money.jsx';
 import { PageHeader } from '../../components/PageHeader.jsx';
 import { OrderMoneyPanel } from '../billing/OrderMoneyPanel.jsx';
+import { OrderQuotationAction } from '../billing/OrderQuotationAction.jsx';
 import { OrderCosts } from '../costing/OrderCosts.jsx';
 import { useSettings } from '../settings/settingsApi.js';
 import { GarmentPanel } from './GarmentPanel.jsx';
@@ -92,6 +93,7 @@ export function OrderPage() {
       </div>
 
       {can('money.view') && <OrderMoneyPanel order={o} />}
+      {!can('money.view') && can('billing.draft') && o.status !== 'cancelled' && <OrderQuotationAction order={o} />}
       {can('costing.view') && <OrderCosts orderId={o.id} />}
 
       {openHold && (

@@ -289,11 +289,13 @@ test('the advance is applied automatically', async () => {
   expect(String(unassigned._id)).not.toBe(String(foreign._id));
 });
 
-test('operations can issue; designers cannot', async () => {
-  const { ops, d1, takeOrder } = await world();
-  const draft = await draftFor(await takeOrder());
-  expect((await issue(d1, draft)).status).toBe(403);
-  expect((await issue(ops, draft)).status).toBe(201);
+test('operations can issue; a designer issues only the bills of orders they take', async () => {
+  const { ops, d1, d2, takeOrder } = await world();
+  const draft = await draftFor(await takeOrder({ designer: d1 }));
+  expect((await issue(d2, draft)).status).toBe(403);
+  expect((await issue(d1, draft)).status).toBe(201);
+  const other = await draftFor(await takeOrder({ designer: d1 }));
+  expect((await issue(ops, other)).status).toBe(201);
   const noKey = await ops.agent.post(`/v1/billing/invoices/${draft.id}/issue`).send({ version: 0 });
   expect(noKey.status).toBe(400);
 });

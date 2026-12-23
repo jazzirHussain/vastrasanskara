@@ -6,6 +6,8 @@ export const PERMISSIONS = Object.freeze({
   ORDERS_READ_ALL: 'orders.read.all',
   ORDERS_READ_OWN: 'orders.read.own',
   ORDERS_WRITE: 'orders.write',
+  // Taking a new order, always assigned to the person taking it (designers take their own).
+  ORDERS_TAKE: 'orders.take',
   PRODUCTION_UPDATE: 'production.update',
   WORKSHOP_MANAGE: 'workshop.manage',
   MEASUREMENTS_WRITE: 'measurements.write',
@@ -61,7 +63,11 @@ export const ROLE_PERMISSIONS = Object.freeze({
   operations: Object.freeze(ALL.filter((p) => !NOT_OPERATIONS.has(p))),
   designer: Object.freeze([
     P.ORDERS_READ_OWN,
+    P.ORDERS_TAKE,
     P.PRODUCTION_UPDATE,
+    // Quotations and bills for the orders they are taking; never the bills of others (no money.view).
+    P.BILLING_DRAFT,
+    P.BILLING_ISSUE,
     P.MEASUREMENTS_WRITE,
     P.CUSTOMERS_READ,
     P.STOCK_CONSUME_OWN,

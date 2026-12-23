@@ -121,7 +121,8 @@ function EditableDraft(props) {
 function DraftForm({ invoice, allItems, onIssue, onReload }) {
   const { can } = useAuth();
   const phone = usePhone();
-  const orderMoney = useOrderMoney(invoice.order?.id, { enabled: Boolean(invoice.order) });
+  // The order's money (advance held) is for staff who see money; designers do not read it.
+  const orderMoney = useOrderMoney(invoice.order?.id, { enabled: Boolean(invoice.order) && can('money.view') });
   const save = useSaveDraft(invoice.id);
   const [form, setForm] = useState(() => formFrom(invoice));
   // The date as typed: a browser date field reports '' until a whole date is in, so the form takes
@@ -432,6 +433,8 @@ function IssuedBill({ invoice }) {
 /** /bills/:id — a draft to fill in and issue, or an issued bill to print and share. */
 export function BillPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const { can } = useAuth();
   const invoice = useInvoice(id);
   const [issuing, setIssuing] = useState(null);
   const [formKey, setFormKey] = useState(0);
@@ -442,6 +445,11 @@ export function BillPage() {
   const reload = async () => {
     await invoice.refetch();
     setFormKey((k) => k + 1);
+  };
+  // Designers cannot open an issued bill, so once it is issued they go back to the order.
+  const afterIssue = () => {
+    if (!can('money.view')) return navigate(inv.order ? `/orders/${inv.order.id}` : '/');
+    return reload();
   };
 
   return (
@@ -458,7 +466,7 @@ export function BillPage() {
           total={issuing.total}
           onClose={() => {
             setIssuing(null);
-            if (inv.status === 'draft') reload();
+            if (inv.status === 'draft') afterIssue();
           }}
         />
       )}

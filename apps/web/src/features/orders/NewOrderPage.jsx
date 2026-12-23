@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Group, Loader, Stack, Text } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { notifications } from '@mantine/notifications';
+import { useAuth } from '../../auth/AuthContext.js';
 import { PageHeader } from '../../components/PageHeader.jsx';
 import { todayYmd } from '../../components/DateLabel.jsx';
 import { useLatestMeasurements } from '../customers/customersApi.js';
@@ -159,6 +160,9 @@ export function NewOrderPage() {
   const settings = useSettings();
   const designers = useDesigners();
   const latest = useLatestMeasurements(draft.customer?.id);
+  const { can, user } = useAuth();
+  // Someone who takes orders without editing them (a designer) is the order's designer.
+  const designerId = can('orders.write') ? draft.designerId : (user?.id ?? null);
   const create = useCreateOrder();
   const today = todayYmd();
 
@@ -188,7 +192,7 @@ export function NewOrderPage() {
 
   function submit() {
     create.mutate(
-      { body: orderBody(draft, latest.data), key: draft.idempotencyKey },
+      { body: orderBody({ ...draft, designerId }, latest.data), key: draft.idempotencyKey },
       {
         onSuccess: (order) => {
           sessionStorage.removeItem(DRAFT_KEY);
@@ -206,7 +210,7 @@ export function NewOrderPage() {
   const garmentTypes = settings.data.garmentTypes;
   const problem = draft.step >= 2 ? datesProblem(draft, today) : null;
   const canAdvance = [
-    Boolean(draft.customer && draft.designerId),
+    Boolean(draft.customer && designerId),
     garmentsReady(draft.garments),
     !problem,
     true,

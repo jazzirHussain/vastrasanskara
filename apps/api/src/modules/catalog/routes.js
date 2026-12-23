@@ -38,7 +38,8 @@ const listQuery = z.strictObject({
 export function catalogRouter() {
   const router = Router();
 
-  router.get('/items', requirePermission('money.view'), validate({ query: listQuery }), async (req, res) => {
+  // Prices are read by staff who see money, and by designers making quotations and bills.
+  router.get('/items', requireAnyPermission('money.view', 'billing.draft'), validate({ query: listQuery }), async (req, res) => {
     res.json({ items: (await listItems(req.user.branchId, req.validatedQuery)).map(toItemJson) });
   });
 

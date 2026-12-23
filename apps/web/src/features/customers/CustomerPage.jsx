@@ -65,7 +65,8 @@ export function CustomerPage() {
               </Button>
             )}
             {can('measurements.write') && <Button onClick={() => setMeasuring(true)}>Take measurements</Button>}
-            {can('billing.draft') && (
+            {/* A bill without an order is for staff who see money; designers bill from their orders. */}
+            {can('billing.draft') && can('money.view') && (
               <Button
                 variant="default"
                 loading={newBill.isPending}

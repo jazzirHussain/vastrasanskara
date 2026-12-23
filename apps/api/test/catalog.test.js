@@ -41,9 +41,10 @@ test('operations can read the price list but not change it', async () => {
   expect((await ops.agent.patch(`/v1/catalog/items/${item.id}`).send({ version: 0, name: 'Y' })).status).toBe(403);
 });
 
-test('designers cannot read the price list', async () => {
+test('designers read the price list to make quotations, but cannot change it', async () => {
   const { agent } = await loginAs(app, { roles: ['designer'] });
-  expect((await agent.get('/v1/catalog/items')).status).toBe(403);
+  expect((await agent.get('/v1/catalog/items')).status).toBe(200);
+  expect((await agent.post('/v1/catalog/items').send(blouse())).status).toBe(403);
 });
 
 test('HSN changes are audited', async () => {

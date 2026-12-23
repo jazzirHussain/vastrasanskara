@@ -14,7 +14,7 @@ import {
   receivablesQuery,
   refundSchema,
 } from '@vs/shared/schemas/billing.js';
-import { actorFrom, requirePermission } from '../../core/auth/middleware.js';
+import { actorFrom, requireAnyPermission, requirePermission } from '../../core/auth/middleware.js';
 import { contentDisposition } from '../../core/http.js';
 import { idempotent } from '../../core/idempotency.js';
 import { validate, versioned } from '../../core/validate.js';
@@ -61,6 +61,7 @@ import {
   renderQuotationPdf,
   updateDraft,
 } from './service.js';
+import { assertBillAccess, assertTakesOrder } from './scope.js';
 
 const jsonOf = async (branchId, invoice) => toInvoiceJson(await invoiceView(branchId, invoice));
 const receiptJsonOf = async (branchId, receipt) => toReceiptJson(await receiptView(branchId, receipt));
@@ -92,63 +93,79 @@ async function respondCommitted(req, res, kind, doc, extra = {}) {
   res.status(201).json(body);
 }
 
+/**
+ * Money routes: admin and operations only (every bill, payment, ledger and refund).
+ * Designers reach just the quotation and bill routes for orders they are taking (see scope.js).
+ */
+const moneyView = requirePermission('money.view');
+
 export function billingRouter(storage) {
   const router = Router();
-  // Every billing route needs money.view: designers never see bills.
-  router.use(requirePermission('money.view'));
 
-  router.get('/customers/:id/summary', async (req, res) => {
+  router.get('/customers/:id/summary', moneyView, async (req, res) => {
     res.json(await customerMoneySummary(req.user.branchId, req.params.id));
   });
 
-  router.get('/customers/:id/ledger', validate({ query: ledgerQuery }), async (req, res) => {
+  router.get('/customers/:id/ledger', moneyView, validate({ query: ledgerQuery }), async (req, res) => {
     res.json(await customerLedger(req.user.branchId, req.params.id, req.validatedQuery));
   });
 
-  router.get('/receivables', validate({ query: receivablesQuery }), async (req, res) => {
+  router.get('/receivables', moneyView, validate({ query: receivablesQuery }), async (req, res) => {
     res.json(await listReceivables(req.user.branchId, req.validatedQuery));
   });
 
-  router.get('/orders/:id/summary', async (req, res) => {
+  router.get('/orders/:id/summary', moneyView, async (req, res) => {
     res.json(await orderMoney(req.user.branchId, req.params.id));
   });
 
-  router.get('/invoices', validate({ query: invoiceListQuery }), async (req, res) => {
+  router.get('/invoices', moneyView, validate({ query: invoiceListQuery }), async (req, res) => {
     const { items, nextCursor } = await listInvoices(req.user.branchId, req.validatedQuery);
     res.json({ items: items.map(toInvoiceRowJson), nextCursor });
   });
 
-  router.get('/payments', validate({ query: receiptListQuery }), async (req, res) => {
+  router.get('/payments', moneyView, validate({ query: receiptListQuery }), async (req, res) => {
     const { items, nextCursor } = await listReceipts(req.user.branchId, req.validatedQuery);
     res.json({ items: items.map(toReceiptRowJson), nextCursor });
   });
 
-  router.post('/invoices/from-order', requirePermission('billing.draft'), validate({ body: fromOrderSchema }), async (req, res) => {
-    const { branchId } = req.user;
-    const { invoice, created } = await createDraftFromOrder(branchId, req.body.orderId, actorFrom(req));
-    res.status(created ? 201 : 200).json({ invoice: await jsonOf(branchId, invoice) });
-  });
+  // A designer's quotation or bill is for an order they are taking; the order's draft is reused if there is one.
+  router.post(
+    '/invoices/from-order',
+    requirePermission('billing.draft'),
+    validate({ body: fromOrderSchema }),
+    async (req, res) => {
+      const { branchId } = req.user;
+      await assertTakesOrder(req.user, branchId, req.body.orderId);
+      const { invoice, created } = await createDraftFromOrder(branchId, req.body.orderId, actorFrom(req));
+      res.status(created ? 201 : 200).json({ invoice: await jsonOf(branchId, invoice) });
+    },
+  );
 
-  router.post('/invoices', requirePermission('billing.draft'), validate({ body: blankInvoiceSchema }), async (req, res) => {
+  // A blank bill is not tied to an order, so only staff who see money make one.
+  router.post('/invoices', requirePermission('money.view', 'billing.draft'), validate({ body: blankInvoiceSchema }), async (req, res) => {
     const { branchId } = req.user;
     const invoice = await createBlankDraft(branchId, req.body.customerId, actorFrom(req));
     res.status(201).json({ invoice: await jsonOf(branchId, invoice) });
   });
 
-  router.get('/documents/:id/pdf', async (req, res) => {
+  router.get('/documents/:id/pdf', moneyView, async (req, res) => {
     res.json(await pdfLink(req.user.branchId, req.user, req.params.id, storage));
   });
 
   // A draft's quotation, rendered on request from today's figures; nothing is stored.
-  router.get('/invoices/:id/quotation.pdf', async (req, res) => {
-    const { body, filename } = await renderQuotationPdf(req.user.branchId, req.params.id, { storage });
+  router.get('/invoices/:id/quotation.pdf', requireAnyPermission('money.view', 'billing.draft'), async (req, res) => {
+    const { branchId } = req.user;
+    await assertBillAccess(req.user, branchId, req.params.id);
+    const { body, filename } = await renderQuotationPdf(branchId, req.params.id, { storage });
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', contentDisposition(filename));
     res.send(body);
   });
 
-  router.get('/invoices/:id', async (req, res) => {
+  // Designers open their own drafts only; an issued bill is money they cannot view.
+  router.get('/invoices/:id', requireAnyPermission('money.view', 'billing.draft'), async (req, res) => {
     const { branchId } = req.user;
+    await assertBillAccess(req.user, branchId, req.params.id);
     res.json({ invoice: await jsonOf(branchId, await getInvoice(branchId, req.params.id)) });
   });
 
@@ -158,6 +175,7 @@ export function billingRouter(storage) {
     validate({ body: versioned(invoiceDraftSchema) }),
     async (req, res) => {
       const { branchId } = req.user;
+      await assertBillAccess(req.user, branchId, req.params.id);
       const invoice = await updateDraft(branchId, req.params.id, req.body, req.user, actorFrom(req));
       res.json({ invoice: await jsonOf(branchId, invoice) });
     },
@@ -169,6 +187,7 @@ export function billingRouter(storage) {
     validate({ body: issueSchema }),
     idempotent(),
     async (req, res) => {
+      await assertBillAccess(req.user, req.user.branchId, req.params.id);
       const invoice = await issueInvoice(req.user.branchId, req.params.id, req.body, actorFrom(req));
       await respondCommitted(req, res, 'invoice', invoice);
     },
@@ -176,6 +195,7 @@ export function billingRouter(storage) {
 
   router.post(
     '/invoices/:id/cancel',
+    moneyView,
     requirePermission('billing.cancel'),
     validate({ body: billingReasonSchema }),
     async (req, res) => {
@@ -187,6 +207,7 @@ export function billingRouter(storage) {
 
   router.put(
     '/invoices/:id/reminders',
+    moneyView,
     requirePermission('billing.cancel'),
     validate({ body: remindersSchema }),
     async (req, res) => {
@@ -198,6 +219,7 @@ export function billingRouter(storage) {
 
   router.post(
     '/invoices/:id/credit-notes',
+    moneyView,
     requirePermission('billing.cancel'),
     validate({ body: creditNoteSchema }),
     idempotent(),
@@ -207,27 +229,29 @@ export function billingRouter(storage) {
     },
   );
 
-  router.get('/credit-notes/:id', async (req, res) => {
+  router.get('/credit-notes/:id', moneyView, async (req, res) => {
     res.json({ creditNote: toCreditNoteJson(await getCreditNote(req.user.branchId, req.params.id)) });
   });
 
   router.delete('/invoices/:id', requirePermission('billing.draft'), async (req, res) => {
+    await assertBillAccess(req.user, req.user.branchId, req.params.id);
     await deleteDraft(req.user.branchId, req.params.id);
     res.status(204).end();
   });
 
-  router.post('/payments', requirePermission('payments.record'), validate({ body: paymentSchema }), idempotent(), async (req, res) => {
+  router.post('/payments', moneyView, requirePermission('payments.record'), validate({ body: paymentSchema }), idempotent(), async (req, res) => {
     const receipt = await recordPayment(req.user.branchId, req.body, actorFrom(req));
     await respondCommitted(req, res, 'receipt', receipt);
   });
 
-  router.get('/payments/:id', async (req, res) => {
+  router.get('/payments/:id', moneyView, async (req, res) => {
     const { branchId } = req.user;
     res.json({ receipt: await receiptJsonOf(branchId, await getReceipt(branchId, req.params.id)) });
   });
 
   router.post(
     '/payments/:id/cancel',
+    moneyView,
     requirePermission('billing.cancel'),
     validate({ body: billingReasonSchema }),
     async (req, res) => {
@@ -240,6 +264,7 @@ export function billingRouter(storage) {
   // Cancels a customer's opening balance and opening advance together (admin), to bring them in again.
   router.post(
     '/opening-balances/:id/cancel',
+    moneyView,
     requirePermission('billing.cancel'),
     validate({ body: versioned(billingReasonSchema) }),
     async (req, res) => {
@@ -248,17 +273,17 @@ export function billingRouter(storage) {
     },
   );
 
-  router.post('/refunds', requirePermission('billing.cancel'), validate({ body: refundSchema }), idempotent(), async (req, res) => {
+  router.post('/refunds', moneyView, requirePermission('billing.cancel'), validate({ body: refundSchema }), idempotent(), async (req, res) => {
     const refund = await issueRefund(req.user.branchId, req.body, actorFrom(req));
     await respondCommitted(req, res, 'refund', refund);
   });
 
-  router.get('/refunds/:id', async (req, res) => {
+  router.get('/refunds/:id', moneyView, async (req, res) => {
     const { branchId } = req.user;
     res.json({ refund: await refundJsonOf(branchId, await getRefund(branchId, req.params.id)) });
   });
 
-  router.get('/receipt-vouchers/:id', async (req, res) => {
+  router.get('/receipt-vouchers/:id', moneyView, async (req, res) => {
     res.json({ receiptVoucher: toReceiptVoucherJson(await getReceiptVoucher(req.user.branchId, req.params.id)) });
   });
 

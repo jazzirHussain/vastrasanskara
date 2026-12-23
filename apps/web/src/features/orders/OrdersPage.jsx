@@ -87,6 +87,7 @@ export function orderColumns({ withCustomer = true } = {}) {
 export function OrdersPage() {
   const { can } = useAuth();
   const navigate = useNavigate();
+  const canTake = can('orders.write') || can('orders.take');
   const [filter, setFilter] = useState('active');
   const [search, setSearch] = useState('');
   const [q] = useDebouncedValue(search.trim(), 250);
@@ -99,7 +100,7 @@ export function OrdersPage() {
       <PageHeader
         title="Orders"
         action={
-          can('orders.write') && (
+          canTake && (
             <Button component={Link} to="/orders/new">
               Take an order
             </Button>
@@ -132,7 +133,7 @@ export function OrdersPage() {
           title={q || filter !== 'active' ? 'No orders match' : 'No orders yet'}
           body={q || filter !== 'active' ? 'Try another filter or search.' : 'Take the first order.'}
           action={
-            !q && filter === 'active' && can('orders.write') && (
+            !q && filter === 'active' && canTake && (
               <Button component={Link} to="/orders/new">
                 Take an order
               </Button>

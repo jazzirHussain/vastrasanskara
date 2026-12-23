@@ -21,11 +21,18 @@ test('catalog.manage is admin only', () => {
   expect(can(['operations'], 'catalog.manage')).toBe(false);
   expect(can(['designer'], 'catalog.manage')).toBe(false);
 });
-test('designers have no billing permission', () => {
+test('designers draft and issue bills for their own orders, but no other billing permission', () => {
   const mine = permissionsFor(['designer']);
-  for (const p of ['money.view', 'billing.draft', 'billing.issue', 'billing.cancel', 'payments.record', 'discounts.give', 'periods.lock', 'audit.verify', 'catalog.manage']) {
+  expect(mine.has('billing.draft')).toBe(true);
+  expect(mine.has('billing.issue')).toBe(true);
+  for (const p of ['money.view', 'billing.cancel', 'payments.record', 'discounts.give', 'periods.lock', 'audit.verify', 'catalog.manage']) {
     expect(mine.has(p)).toBe(false);
   }
+});
+test('designers take orders (orders.take) without the order-editing permission', () => {
+  expect(can(['designer'], 'orders.take')).toBe(true);
+  expect(can(['designer'], 'orders.write')).toBe(false);
+  expect(can(['operations'], 'orders.take')).toBe(true);
 });
 test('expenses.view is for admin and operations only', () => {
   expect(can(['admin'], 'expenses.view')).toBe(true);

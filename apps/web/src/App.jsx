@@ -80,11 +80,14 @@ export default function App() {
               <Route path="/orders/:id" element={<OrderPage />} />
               <Route path="/production" element={<ProductionPage />} />
             </Route>
-            <Route element={<RequirePermission permission="orders.write" />}>
+            <Route element={<RequirePermission anyOf={['orders.write', 'orders.take']} />}>
               <Route path="/orders/new" element={<NewOrderPage />} />
             </Route>
             <Route element={<RequirePermission permission="money.view" />}>
               <Route path="/bills" element={<BillsPage />} />
+            </Route>
+            {/* Designers reach their own quotations here; BillPage shows them only drafts. */}
+            <Route element={<RequirePermission anyOf={['money.view', 'billing.draft']} />}>
               <Route path="/bills/:id" element={<BillPage />} />
             </Route>
             <Route element={<RequirePermission permission="expenses.view" />}>

@@ -18,7 +18,7 @@ const forCustomer = (draft, c) => ({
 
 /** Step 1: who the order is for, which designer leads it, and whether it is a rush. */
 export function CustomerStep({ draft, update, designers }) {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   const [search, setSearch] = useState('');
   const [q] = useDebouncedValue(search.trim(), 250);
   const results = useCustomers(q);
@@ -101,7 +101,10 @@ export function CustomerStep({ draft, update, designers }) {
         <Title order={3} mb="sm">
           Designer
         </Title>
-        {designers.length === 0 ? (
+        {!can('orders.write') ? (
+          // Taking an order makes you its designer.
+          <Text>{user?.name}</Text>
+        ) : designers.length === 0 ? (
           <Text c="var(--vs-muted)">No active designers. Add one under Users first.</Text>
         ) : (
           <Chip.Group multiple={false} value={draft.designerId} onChange={(designerId) => update({ designerId })}>

@@ -302,12 +302,12 @@ test('a customer in another state is billed IGST', async () => {
   expect(r.body.invoice.totals).toMatchObject({ cgst: 0, sgst: 0, igst: 5000, total: 105000 });
 });
 
-test('designers cannot see bills', async () => {
+test('designers draft quotations for their own orders only, never blank bills', async () => {
   const { d1, customerId, takeOrder } = await world();
-  const order = await takeOrder();
-  expect((await d1.agent.post(FROM_ORDER).send({ orderId: order.id })).status).toBe(403);
+  const order = await takeOrder(); // taken by d1
+  expect((await d1.agent.post(FROM_ORDER).send({ orderId: order.id })).status).toBe(201);
   expect((await d1.agent.post('/v1/billing/invoices').send({ customerId })).status).toBe(403);
-  expect((await d1.agent.get(`/v1/billing/invoices/${new ObjectId()}`)).status).toBe(403);
+  expect((await d1.agent.get(`/v1/billing/invoices/${new ObjectId()}`)).status).toBe(404);
 });
 
 test('operations make drafts', async () => {

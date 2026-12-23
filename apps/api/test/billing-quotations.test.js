@@ -214,12 +214,12 @@ test('a draft with a line that has no price-list item cannot be printed yet', as
   expect([r.status, r.body.error.code]).toEqual([409, 'QUOTATION_INCOMPLETE']);
 });
 
-test('a user without money.view cannot download a quotation', async () => {
-  const { d1, takeOrder } = await world();
+test('a designer downloads the quotation of their own order, not of another designer\'s', async () => {
+  const { d1, d2, takeOrder } = await world();
   freeze();
-  const invoice = await draftFor(await takeOrder());
-  const r = await d1.agent.get(`/v1/billing/invoices/${invoice.id}/quotation.pdf`);
-  expect(r.status).toBe(403);
+  const invoice = await draftFor(await takeOrder({ designer: d1 }));
+  expect((await d1.agent.get(`/v1/billing/invoices/${invoice.id}/quotation.pdf`)).status).toBe(200);
+  expect((await d2.agent.get(`/v1/billing/invoices/${invoice.id}/quotation.pdf`)).status).toBe(403);
 });
 
 test('the bills list carries the quotation of a draft row', async () => {

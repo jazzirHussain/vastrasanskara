@@ -135,12 +135,14 @@ test('measurements and reference photos must belong to the customer and branch',
   expect((await take(order({ garments: [{ type: 'blouse', description: 'B', agreedPrice: 1, measurementId: own.id }] }))).status).toBe(201);
   expect((await take(order({ garments: [{ type: 'blouse', description: 'B', agreedPrice: 1, referenceKeys: ['000000000000000000000000/garment_reference/2026/x.png'] }] }))).body.error.details[0].path).toBe('garments.0.referenceKeys.0');
 });
-test('designers cannot take orders; GET /v1/designers lists active designers', async () => {
+test('a designer takes an order as its own designer; GET /v1/designers lists active designers', async () => {
   const { agent, take, order } = await setup();
   await createTestUser({ roles: ['designer'], name: 'Anu', active: false });
   expect((await agent.get('/v1/designers')).body.items.map((d) => d.name)).toEqual(['Meera']);
-  const { agent: designer } = await loginAs(app, { roles: ['designer'] });
-  expect((await designer.post('/v1/orders').set('Idempotency-Key', 'd1').send(order())).status).toBe(403);
+  const { agent: designer, user: me } = await loginAs(app, { roles: ['designer'] });
+  const taken = await designer.post('/v1/orders').set('Idempotency-Key', 'd1').send(order());
+  expect(taken.status, JSON.stringify(taken.body)).toBe(201);
+  expect(taken.body.designer.id).toBe(String(me._id));
   expect((await designer.get('/v1/designers')).status).toBe(200); // designers book appointments for anyone
   expect(take).toBeTruthy();
 });

@@ -209,9 +209,16 @@ export function ordersRouter() {
     },
   );
 
+  // A designer who takes orders (orders.take, without orders.write) is the order's designer.
+  const assignToTaker = (req, res, next) => {
+    if (!req.user.permissions.has('orders.write') && req.body && typeof req.body === 'object') req.body.designerId = req.user.id;
+    next();
+  };
+
   router.post(
     '/',
-    requirePermission('orders.write'),
+    requireAnyPermission('orders.write', 'orders.take'),
+    assignToTaker,
     requireEnquiryPermission,
     validate({ body: orderCreateSchema }),
     idempotent(),

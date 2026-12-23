@@ -24,8 +24,10 @@ const MONEY = 'money.view';
 
 // Routes a designer may use on purpose (product names for garments; see M13).
 const DESIGNER_LISTS = new Set(['/v1/catalog/products-for-type']);
+// The fourth column marks the routes a designer may use, for the orders they take (see scope.js).
+const DESIGNER = 'designer';
 
-// [method, path, permission]: every billing, catalog, period-lock and check-records route.
+// [method, path, permission, who?]: every billing, catalog, period-lock and check-records route.
 const ROUTES = [
   ['GET', '/v1/billing/customers/:id/summary', MONEY],
   ['GET', '/v1/billing/customers/:id/ledger', MONEY],
@@ -33,18 +35,18 @@ const ROUTES = [
   ['GET', '/v1/billing/orders/:id/summary', MONEY],
   ['GET', '/v1/billing/invoices', MONEY],
   ['GET', '/v1/billing/payments', MONEY],
-  ['POST', '/v1/billing/invoices/from-order', 'billing.draft'],
-  ['POST', '/v1/billing/invoices', 'billing.draft'],
+  ['POST', '/v1/billing/invoices/from-order', 'billing.draft', DESIGNER],
+  ['POST', '/v1/billing/invoices', MONEY],
   ['GET', '/v1/billing/documents/:id/pdf', MONEY],
-  ['GET', '/v1/billing/invoices/:id/quotation.pdf', MONEY],
-  ['GET', '/v1/billing/invoices/:id', MONEY],
-  ['PUT', '/v1/billing/invoices/:id', 'billing.draft'],
-  ['POST', '/v1/billing/invoices/:id/issue', 'billing.issue'],
+  ['GET', '/v1/billing/invoices/:id/quotation.pdf', 'billing.draft', DESIGNER],
+  ['GET', '/v1/billing/invoices/:id', 'billing.draft', DESIGNER],
+  ['PUT', '/v1/billing/invoices/:id', 'billing.draft', DESIGNER],
+  ['POST', '/v1/billing/invoices/:id/issue', 'billing.issue', DESIGNER],
   ['POST', '/v1/billing/invoices/:id/cancel', 'billing.cancel'],
   ['PUT', '/v1/billing/invoices/:id/reminders', 'billing.cancel'],
   ['POST', '/v1/billing/invoices/:id/credit-notes', 'billing.cancel'],
   ['GET', '/v1/billing/credit-notes/:id', MONEY],
-  ['DELETE', '/v1/billing/invoices/:id', 'billing.draft'],
+  ['DELETE', '/v1/billing/invoices/:id', 'billing.draft', DESIGNER],
   ['POST', '/v1/billing/payments', 'payments.record'],
   ['GET', '/v1/billing/payments/:id', MONEY],
   ['POST', '/v1/billing/payments/:id/cancel', 'billing.cancel'],
@@ -52,7 +54,8 @@ const ROUTES = [
   ['POST', '/v1/billing/refunds', 'billing.cancel'],
   ['GET', '/v1/billing/refunds/:id', MONEY],
   ['GET', '/v1/billing/receipt-vouchers/:id', MONEY],
-  ['GET', '/v1/catalog/items', MONEY],
+  // Prices are read by staff who see money, and by designers making their quotations and bills.
+  ['GET', '/v1/catalog/items', 'billing.draft', DESIGNER],
   ['POST', '/v1/catalog/items', 'catalog.manage'],
   ['PATCH', '/v1/catalog/items/:id', 'catalog.manage'],
   // Designers may read the product names for their garment types (M13); no prices or tax.
@@ -94,16 +97,22 @@ test('the permission table covers every billing, catalog, period and check-recor
 test('the admin-only permissions are the ones the plan names', () => {
   const adminOnly = [...new Set(ROUTES.map((r) => r[2]))].filter((p) => !can(['operations'], p)).sort();
   expect(adminOnly).toEqual(['audit.verify', 'billing.cancel', 'catalog.manage', 'periods.lock']);
-  for (const [, path, permission] of ROUTES) if (!DESIGNER_LISTS.has(path)) expect(can(['designer'], permission)).toBe(false);
+  for (const [, path, permission, who] of ROUTES) {
+    if (DESIGNER_LISTS.has(path)) continue;
+    if (who === DESIGNER) expect(can(['designer'], permission), path).toBe(true);
+    else expect(can(['designer'], permission), path).toBe(false);
+  }
   expect(ROLE_PERMISSIONS.designer).not.toContain(MONEY);
 });
 
-test('designers are refused every billing route', async () => {
+test('designers are refused every billing route but their own orders\' quotations and bills', async () => {
   const { d1 } = await world();
-  for (const [method, path] of ROUTES) {
+  for (const [method, path, , who] of ROUTES) {
     if (DESIGNER_LISTS.has(path)) continue;
     const r = await call(d1, method, path);
-    expect([r.status, r.body.error?.code], `${method} ${path}`).toEqual([403, 'FORBIDDEN']);
+    if (who === DESIGNER) expect(r.status, `${method} ${path}`).not.toBe(403);
+    else expect([r.status, r.body.error?.code], `${method} ${path}`).toEqual([403, 'FORBIDDEN']);
+    expect(r.status, `${method} ${path}`).toBeLessThan(500);
   }
 });
 
@@ -137,7 +146,8 @@ test('no designer response contains a money field', async () => {
     '/v1/orders',
     `/v1/orders/${order.id}`,
     `/v1/production/garments/${order.garments[0].id}/events`,
-    ...ROUTES.filter(([m]) => m === 'GET').map(([, p]) => concrete(p)),
+    // Designers' own quotations and the item prices behind them are meant to carry money.
+    ...ROUTES.filter(([m, , , who]) => m === 'GET' && who !== DESIGNER).map(([, p]) => concrete(p)),
   ];
   for (const path of reads) {
     const r = await d1.agent.get(path);
