@@ -82,7 +82,12 @@ test('designers take appointments and enquiries but have no money or settings', 
   for (const p of ['appointments.write', 'appointments.own', 'enquiries.write']) expect(can(['designer'], p)).toBe(true);
   for (const p of ['money.view', 'settings.edit', 'orders.read.all', 'orders.write', 'customers.write']) expect(can(['designer'], p)).toBe(false);
 });
-test('marketing permissions are for admin and operations only', () => {
+test('marketing role has only the marketing tab and its upload', () => {
+  expect([...permissionsFor(['marketing'])].sort()).toEqual(['marketing.view', 'marketing.write']);
+  expect(can(['marketing'], 'marketing.view')).toBe(true);
+  expect(can(['marketing'], 'marketing.write')).toBe(true);
+});
+test('marketing permissions are for admin, operations and marketing only', () => {
   for (const p of ['marketing.view', 'marketing.write']) {
     expect(can(['admin'], p)).toBe(true);
     expect(can(['operations'], p)).toBe(true);
