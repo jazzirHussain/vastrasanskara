@@ -1,6 +1,6 @@
 // Named permissions mapped to roles in one place. A user with several roles gets the union.
 
-export const ROLES = Object.freeze(['admin', 'operations', 'designer']);
+export const ROLES = Object.freeze(['admin', 'operations', 'designer', 'marketing']);
 
 export const PERMISSIONS = Object.freeze({
   ORDERS_READ_ALL: 'orders.read.all',
@@ -75,6 +75,8 @@ export const ROLE_PERMISSIONS = Object.freeze({
     P.APPOINTMENTS_WRITE,
     P.APPOINTMENTS_OWN,
   ]),
+  // The marketing team: the Marketing tab and its weekly sheet upload, nothing else.
+  marketing: Object.freeze([P.MARKETING_VIEW, P.MARKETING_WRITE]),
 });
 
 /** Union of the permissions of every role; throws on an unknown role. */

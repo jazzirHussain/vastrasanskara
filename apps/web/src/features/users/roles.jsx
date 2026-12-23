@@ -1,6 +1,6 @@
 import { Checkbox, Group } from '@mantine/core';
 
-export const ROLE_LABELS = { admin: 'Admin', operations: 'Operations', designer: 'Designer' };
+export const ROLE_LABELS = { admin: 'Admin', operations: 'Operations', designer: 'Designer', marketing: 'Marketing' };
 
 /** Role checkboxes; value is an array of role keys in the order they were ticked. */
 export function RoleCheckboxes({ value, onChange, error }) {
